@@ -1,0 +1,3 @@
+<?php
+// Config ng test database (lokal lang). Kopyahin bilang tests/config.test.php.
+return ['db_host' => '127.0.0.1', 'db_port' => 3306, 'db_name' => 'egrade_test', 'db_user' => 'egrade', 'db_pass' => 'egrade-test-pw', 'debug' => true];

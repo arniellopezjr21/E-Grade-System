@@ -1,0 +1,122 @@
+<?php
+/** Mga Paaralan (SuperAdmin): datos ng paaralan, patakaran sa marka, at petsa ng school year. */
+require __DIR__ . '/inc/bootstrap.php';
+require_admin();
+
+$errors = [];
+$editId = (int)($_GET['edit'] ?? 0);
+$form = null;
+
+if (is_post()) {
+    require_post_csrf();
+    $editId = (int)($_POST['id'] ?? 0);
+    $form = [
+        'name' => post_str('name', 150), 'school_code' => post_str('school_code', 20),
+        'level' => post_str('level') === 'college' ? 'college' : 'k12',
+        'region' => post_str('region', 60), 'division' => post_str('division', 80), 'district' => post_str('district', 80),
+        'address' => post_str('address', 200), 'head_name' => post_str('head_name', 150), 'current_sy' => post_str('current_sy', 9),
+        'ww' => post_str('ww'), 'pt' => post_str('pt'), 'ex' => post_str('ex'), 'passing' => post_str('passing'),
+        'transmute' => isset($_POST['transmute']) ? 1 : 0,
+        'start_date' => post_str('start_date'), 'end_date' => post_str('end_date'),
+    ];
+    if ($form['name'] === '') { $errors['name'] = 'Ilagay ang pangalan ng paaralan.'; }
+    if (!valid_sy($form['current_sy'])) { $errors['current_sy'] = 'Ganito ang anyo: 2026-2027.'; }
+    foreach (['ww', 'pt', 'ex'] as $c) {
+        if (!is_numeric($form[$c]) || $form[$c] < 0 || $form[$c] > 100) { $errors['weights'] = 'Numero mula 0 hanggang 100 ang bawat bigat.'; }
+    }
+    if (!isset($errors['weights']) && abs($form['ww'] + $form['pt'] + $form['ex'] - 100) > 0.001) {
+        $errors['weights'] = 'Dapat 100 ang kabuuan ng tatlong bigat.';
+    }
+    if (!ctype_digit($form['passing']) || $form['passing'] < 50 || $form['passing'] > 100) { $errors['passing'] = 'Numero mula 50 hanggang 100.'; }
+    $start = valid_date($form['start_date']);
+    $end = valid_date($form['end_date']);
+    if ($form['start_date'] !== '' && !$start) { $errors['start_date'] = 'Hindi wastong petsa.'; }
+    if ($form['end_date'] !== '' && !$end) { $errors['end_date'] = 'Hindi wastong petsa.'; }
+    if ($start && $end && $end <= $start) { $errors['end_date'] = 'Dapat mas huli ito sa simula ng klase.'; }
+    if (!$errors) {
+        $settings = json_encode(['weights' => ['ww' => (float)$form['ww'], 'pt' => (float)$form['pt'], 'ex' => (float)$form['ex']],
+            'transmute' => (bool)$form['transmute'], 'passing' => (int)$form['passing']]);
+        $vals = [$form['name'], $form['school_code'], $form['level'], $form['region'], $form['division'], $form['district'],
+            $form['address'], $form['head_name'], $form['current_sy'], $settings];
+        if ($editId) {
+            q('UPDATE schools SET name=?, school_code=?, level=?, region=?, division=?, district=?, address=?, head_name=?, current_sy=?, settings=? WHERE id=?', [...$vals, $editId]);
+        } else {
+            q('INSERT INTO schools (name, school_code, level, region, division, district, address, head_name, current_sy, settings) VALUES (?,?,?,?,?,?,?,?,?,?)', $vals);
+            $editId = (int)db()->lastInsertId();
+        }
+        if ($start && $form['level'] === 'k12') {
+            q('INSERT INTO school_years (school_id, school_year, start_date, end_date) VALUES (?,?,?,?)
+               ON DUPLICATE KEY UPDATE start_date = VALUES(start_date), end_date = VALUES(end_date)', [$editId, $form['current_sy'], $start, $end]);
+        }
+        flash('Na-save ang paaralan.');
+        redirect('schools.php');
+    }
+}
+
+if ($form === null && $editId) {
+    $s = q('SELECT * FROM schools WHERE id = ?', [$editId])->fetch();
+    if (!$s) { abort(404, 'Walang ganitong paaralan.'); }
+    $set = grading_settings($s['level'], $s['settings']);
+    $sy = q('SELECT start_date, end_date FROM school_years WHERE school_id = ? AND school_year = ?', [$editId, $s['current_sy']])->fetch() ?: [];
+    $form = $s + ['ww' => $set['weights']['ww'], 'pt' => $set['weights']['pt'], 'ex' => $set['weights']['ex'],
+        'passing' => $set['passing'], 'transmute' => $set['transmute'] ? 1 : 0,
+        'start_date' => $sy['start_date'] ?? '', 'end_date' => $sy['end_date'] ?? ''];
+}
+$adding = isset($_GET['add']) || ($form !== null && !$editId);
+if ($adding && $form === null) {
+    $d = grading_defaults('k12');
+    $form = ['name' => '', 'school_code' => '', 'level' => 'k12', 'region' => '', 'division' => '', 'district' => '', 'address' => '',
+        'head_name' => '', 'current_sy' => default_sy(), 'ww' => 40, 'pt' => 40, 'ex' => 20, 'passing' => 75, 'transmute' => 1,
+        'start_date' => '', 'end_date' => ''];
+}
+
+page_header('Mga Paaralan');
+if ($form !== null) {
+    echo '<h1>' . ($editId ? 'I-edit ang Paaralan' : 'Magdagdag ng Paaralan') . '</h1>';
+    ?>
+    <form method="post" class="card" novalidate>
+      <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$editId ?>">
+      <div class="row">
+        <label style="flex:3 1 260px">Pangalan ng paaralan<input type="text" name="name" value="<?= h($form['name']) ?>"><?= field_error($errors, 'name') ?></label>
+        <label>School ID (DepEd)<input type="text" name="school_code" value="<?= h($form['school_code']) ?>"></label>
+        <label>Antas<select name="level"><?= options(['k12' => 'K-12', 'college' => 'College'], $form['level']) ?></select></label>
+      </div>
+      <div class="row" style="margin-top:.6rem">
+        <label>Region<input type="text" name="region" value="<?= h($form['region']) ?>"></label>
+        <label>Division<input type="text" name="division" value="<?= h($form['division']) ?>"></label>
+        <label>District<input type="text" name="district" value="<?= h($form['district']) ?>"></label>
+      </div>
+      <div class="row" style="margin-top:.6rem">
+        <label style="flex:2 1 260px">Address<input type="text" name="address" value="<?= h($form['address']) ?>"></label>
+        <label>School Head (pangalan sa mga form)<input type="text" name="head_name" value="<?= h($form['head_name']) ?>"></label>
+      </div>
+      <h2 style="margin-top:1rem">School year</h2>
+      <div class="row">
+        <label>Kasalukuyang school year<input type="text" name="current_sy" value="<?= h($form['current_sy']) ?>" placeholder="2026-2027"><?= field_error($errors, 'current_sy') ?></label>
+        <label>Unang araw ng klase (K-12)<input type="date" name="start_date" value="<?= h($form['start_date']) ?>"><?= field_error($errors, 'start_date') ?></label>
+        <label>Huling araw ng klase (K-12)<input type="date" name="end_date" value="<?= h($form['end_date']) ?>"><?= field_error($errors, 'end_date') ?></label>
+      </div>
+      <p class="muted small">Ginagamit ang unang araw ng klase para sa "1st Friday" ng SF1, SF2 at SF4. Kapag blangko, unang Lunes ng Hunyo ang gagamitin.</p>
+      <h2 style="margin-top:1rem">Patakaran sa marka</h2>
+      <div class="row">
+        <label>Written/Oral Work o Class Standing (%)<input type="number" step="any" name="ww" value="<?= h($form['ww']) ?>"></label>
+        <label>Performance Tasks (%)<input type="number" step="any" name="pt" value="<?= h($form['pt']) ?>"></label>
+        <label>Examinations (%)<input type="number" step="any" name="ex" value="<?= h($form['ex']) ?>"></label>
+        <label>Pasadong marka<input type="number" name="passing" value="<?= h($form['passing']) ?>"><?= field_error($errors, 'passing') ?></label>
+      </div>
+      <?= field_error($errors, 'weights') ?>
+      <label class="check" style="margin-top:.6rem"><input type="checkbox" name="transmute" value="1"<?= $form['transmute'] ? ' checked' : '' ?>> Gamitin ang transmutation table ng DepEd (initial grade na 60 = 75)</label>
+      <p style="margin-top:1rem" class="actions"><button class="btn btn-gold">I-save</button><a class="btn btn-light" href="schools.php">Kanselahin</a></p>
+    </form>
+    <?php
+} else {
+    $rows = q('SELECT s.*, (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id) AS user_count FROM schools s ORDER BY s.name')->fetchAll();
+    echo '<div class="head-row"><h1>Mga Paaralan</h1><a class="btn btn-gold" href="schools.php?add=1">Magdagdag</a></div>';
+    echo '<div class="table-wrap"><table><tr><th>Paaralan</th><th>School ID</th><th>Antas</th><th>School year</th><th>Mga user</th><th></th></tr>';
+    foreach ($rows as $r) {
+        echo '<tr><td>' . h($r['name']) . '<div class="muted small">' . h($r['division']) . '</div></td><td>' . h($r['school_code']) . '</td><td><span class="tag' . ($r['level'] === 'k12' ? ' tag-gold' : '') . '">' . ($r['level'] === 'k12' ? 'K-12' : 'College') . '</span></td><td>' . h($r['current_sy']) . '</td><td>' . (int)$r['user_count'] . '</td><td><a class="btn btn-light btn-sm" href="schools.php?edit=' . (int)$r['id'] . '">I-edit</a></td></tr>';
+    }
+    if (!$rows) { echo '<tr><td colspan="6" class="empty">Wala pang paaralan. Pindutin ang "Magdagdag".</td></tr>'; }
+    echo '</table></div>';
+}
+page_footer();

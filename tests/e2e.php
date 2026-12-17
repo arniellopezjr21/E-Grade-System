@@ -1,0 +1,415 @@
+<?php
+/**
+ * End-to-end test. Patakbuhin pagkatapos ng seed:
+ *   php tests/seed.php && php tests/e2e.php
+ * Nagbubukas ito ng lokal na server, nagla-login bilang bawat role, at binubuksan ang bawat page at Excel export.
+ * Sinusuri: walang PHP error, tamang mga kabuuan (SF2, SF4, SF5, SF6), at naka-block ang maling role.
+ */
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { exit('CLI lang.'); }
+$root = dirname(__DIR__);
+$config = getenv('EGRADE_CONFIG') ?: __DIR__ . '/config.test.php';
+$ids = json_decode((string)file_get_contents(__DIR__ . '/out/ids.json'), true);
+$cfg = require $config;
+$pdo = new PDO("mysql:host={$cfg['db_host']};port={$cfg['db_port']};dbname={$cfg['db_name']};charset=utf8mb4", $cfg['db_user'], $cfg['db_pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if (strpos($cfg['db_name'], 'test') === false) { exit("Para lang sa test database.\n"); }
+$port = 8765;
+$base = "http://127.0.0.1:$port/";
+$server = proc_open(['php', '-S', "127.0.0.1:$port", '-t', $root], [1 => ['file', __DIR__ . '/out/server.log', 'w'], 2 => ['file', __DIR__ . '/out/server.log', 'a']], $pipes, $root, ['EGRADE_CONFIG' => $config, 'PATH' => getenv('PATH')]);
+register_shutdown_function(function () use ($server) { proc_terminate($server); });
+for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) { usleep(100000); }
+
+$pass = 0;
+$fails = [];
+function check(string $name, bool $ok, string $detail = ''): void
+{
+    global $pass, $fails;
+    if ($ok) { $pass++; } else { $fails[] = $name . ($detail !== '' ? ' -> ' . $detail : ''); echo "  FAIL: $name" . ($detail !== '' ? " -> $detail" : '') . "\n"; }
+}
+
+final class Client
+{
+    private string $jar;
+    public int $status = 0;
+    public string $type = '';
+    public function __construct(private string $base) { $this->jar = tempnam(sys_get_temp_dir(), 'jar'); }
+    public function request(string $path, ?array $post = null, array $headers = []): string
+    {
+        $ch = curl_init($this->base . $path);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $this->jar, CURLOPT_COOKIEFILE => $this->jar, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => $headers]);
+        if ($post !== null) { curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post)); }
+        $body = (string)curl_exec($ch);
+        $this->status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $this->type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+        curl_close($ch);
+        return $body;
+    }
+    public function get(string $path): string { return $this->request($path); }
+    public function csrf(string $page = 'index.php'): string
+    {
+        preg_match('/name="csrf" value="([a-f0-9]+)"/', $this->get($page), $m);
+        return $m[1] ?? '';
+    }
+    public function post(string $path, array $fields, bool $withCsrf = true): string
+    {
+        if ($withCsrf) { $fields['csrf'] = $this->csrf(); }
+        return $this->request($path, $fields);
+    }
+    public function login(string $user, string $pw): bool
+    {
+        $this->request('login.php', ['csrf' => $this->csrf('login.php'), 'username' => $user, 'password' => $pw]);
+        return $this->status === 302;
+    }
+}
+function has_php_error(string $body): ?string
+{
+    return preg_match('/(<b>(Warning|Notice|Deprecated|Fatal error|Parse error)<\/b>|Uncaught |Stack trace:|(Warning|Notice|Deprecated|Fatal error): )[^\n]{0,200}/', $body, $m) ? strip_tags($m[0]) : null;
+}
+/** Teksto ng page: walang tag at pinag-isa ang mga puwang. */
+function text_of(string $html): string
+{
+    $html = preg_replace('/<(script|style)\b.*?<\/\1>/s', ' ', $html);
+    $text = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES);
+    return trim(preg_replace('/\s+/', ' ', str_replace("\u{00A0}", ' ', $text)));
+}
+/** Teksto ng lahat ng sheet ng xlsx, o null kapag hindi wastong file. */
+function xlsx_text(string $bin): ?string
+{
+    if (substr($bin, 0, 2) !== 'PK') { return null; }
+    $tmp = tempnam(sys_get_temp_dir(), 'xl');
+    file_put_contents($tmp, $bin);
+    $zip = new ZipArchive();
+    if ($zip->open($tmp) !== true) { return null; }
+    // Basahin ang bawat cell nang sunod-sunod; ang mga text ay nasa sharedStrings.
+    $shared = [];
+    $ss = $zip->getFromName('xl/sharedStrings.xml');
+    if ($ss !== false && preg_match_all('#<si>(.*?)</si>#s', $ss, $m)) { foreach ($m[1] as $si) { $shared[] = text_of($si); } }
+    $out = '';
+    for ($n = 1; ($xml = $zip->getFromName("xl/worksheets/sheet$n.xml")) !== false; $n++) {
+        preg_match_all('#<c\b([^>]*?)(?:/>|>(.*?)</c>)#s', $xml, $cells, PREG_SET_ORDER);
+        foreach ($cells as $cell) {
+            $inner = $cell[2] ?? '';
+            if (!preg_match('#<v>(.*?)</v>#s', $inner, $v)) { $val = text_of($inner); }
+            elseif (strpos($cell[1], 't="s"') !== false) { $val = $shared[(int)$v[1]] ?? ''; }
+            else { $val = html_entity_decode($v[1], ENT_QUOTES); }
+            if ($val !== '') { $out .= ' ' . $val; }
+        }
+    }
+    $zip->close();
+    unlink($tmp);
+    return $out;
+}
+
+$users = ['admin', 'head_a', 'adviser1', 'adviser2', 'teacher3', 'college1', 'head_c', 'adviser_c'];
+$c = [];
+foreach ($users as $name) {
+    $c[$name] = new Client($base);
+    check("login $name", $c[$name]->login($name, $ids['password']));
+}
+$g7 = $ids['g7']; $g11 = $ids['g11']; $A = $ids['A']; $C = $ids['C'];
+$m1 = $ids['M']['1'];
+
+/* ---------- 1. Bawat page para sa mga role na dapat makakita: 200 at walang PHP error ---------- */
+echo "1. Mga page at Excel export\n";
+$sectionForms = ['sf1' => "section=$g7", 'sf2' => "section=$g7&month=2026-06", 'sf3' => "section=$g7", 'sf5' => "section=$g7", 'sf8' => "section=$g7",
+    'sf9' => "section=$g7&student=$m1", 'sf10' => "section=$g7&student=$m1"];
+$schoolForms = ['sf4' => "school=$A&sy=2026-2027&month=2026-06", 'sf6' => "school=$A&sy=2026-2027", 'sf7' => "school=$A&sy=2026-2027"];
+$access = sf_access();
+function sf_access(): array { return (require dirname(__DIR__) . '/inc/sf_config.php')['access']; }
+$roleUser = ['admin' => 'admin', 'head' => 'head_a', 'adviser' => 'adviser1'];
+$pages = [];
+foreach ($sectionForms + $schoolForms as $form => $qs) {
+    foreach ($access[$form] as $role) {
+        if (isset($schoolForms[$form]) && $role === 'adviser') { continue; }
+        $pages[] = [$roleUser[$role], "$form.php?$qs", true];
+    }
+}
+foreach (['sf5a' => "section=$g11&semester=1", 'sf5a ' => "section=$g11&semester=2", 'sf5b' => "section=$g11"] as $form => $qs) {
+    $pages[] = ['head_a', trim($form) . ".php?$qs", true];
+    $pages[] = ['adviser2', trim($form) . ".php?$qs", true];
+}
+$pages[] = ['adviser1', "sf9.php?section=$g7&all=1", true];
+$pages[] = ['adviser1', "sf9.php?section=$g7", false];
+$pages[] = ['adviser1', "sf10.php?section=$g7", false];
+foreach (['index.php', 'classes.php', 'classes.php?add=1', 'school_forms.php', "school_forms.php?section=$g7", "advisory_students.php?section=$g7",
+             "advisory_students.php?section=$g7&status=1", "student.php?section=$g7", "student.php?section=$g7&id=$m1", "advisory_import.php?section=$g7",
+             "advisory_attendance.php?section=$g7&month=2026-06", "advisory_attendance.php?section=$g7&month=2026-07", "advisory_health.php?section=$g7",
+             "advisory_books.php?section=$g7", "advisory_values.php?section=$g7&term=2", "advisory_remedial.php?section=$g7", "sf10_edit.php?section=$g7&student=$m1", 'password.php'] as $p) {
+    $pages[] = ['adviser1', $p, false];
+}
+foreach (['index.php', 'schools.php', 'schools.php?add=1', "schools.php?edit=$A", 'users.php', 'users.php?add=1', 'users.php?edit=2', 'sections.php', 'sections.php?add=1',
+             "sections.php?edit=$g7", 'personnel.php', 'personnel.php?add=1', 'personnel.php?edit=2', 'migrate.php', 'advisory.php', 'school_forms.php', 'classes.php',
+             "class.php?id={$ids['old']}&view=grades", "class.php?id={$ids['col']}&view=grades"] as $p) {
+    $pages[] = ['admin', $p, false];
+}
+foreach (['index.php', 'sections.php', 'personnel.php', 'advisory.php', 'school_forms.php', "advisory_students.php?section=$g11"] as $p) { $pages[] = ['head_a', $p, false]; }
+foreach (['learners', 'items', 'scores', 'grades', 'link'] as $v) { $pages[] = ['teacher3', "class.php?id={$ids['old']}&view=$v", false]; }
+foreach (['index.php', 'classes.php', "class.php?id={$ids['col']}&view=grades", "class.php?id={$ids['col']}&view=scores"] as $p) { $pages[] = ['college1', $p, false]; }
+$pages[] = ['teacher3', 'school_forms.php', false];
+$pages[] = ['teacher3', 'advisory.php', false];
+$c['adviser1']->get('advisory.php');
+check('adviser na may isang section: diretso sa section niya', $c['adviser1']->status === 302);
+
+foreach ($pages as [$who, $path, $xlsx]) {
+    $body = $c[$who]->get($path);
+    check("$who GET $path = 200", $c[$who]->status === 200, 'status ' . $c[$who]->status);
+    $err = has_php_error($body);
+    check("$who GET $path walang PHP error", $err === null, (string)$err);
+    check("$who GET $path may laman", strlen($body) > 800 && strpos($body, '</html>') !== false);
+    if ($xlsx) {
+        $bin = $c[$who]->get($path . '&format=xlsx');
+        $txt = xlsx_text($bin);
+        check("$who XLSX $path", $c[$who]->status === 200 && $txt !== null && strpos($c[$who]->type, 'spreadsheetml') !== false, 'status ' . $c[$who]->status . ' type ' . $c[$who]->type . ' ' . substr(text_of($bin), 0, 150));
+        check("$who XLSX $path may pamagat ng form", $txt !== null && stripos($txt, 'School Form') !== false);
+    }
+}
+
+/* ---------- 2. Access: maling role = 403 ---------- */
+echo "2. Access blocking\n";
+$deny = [];
+foreach ($sectionForms as $form => $qs) {
+    foreach (['adviser2', 'teacher3', 'college1', 'head_c', 'adviser_c'] as $who) { $deny[] = [$who, "$form.php?$qs"]; $deny[] = [$who, "$form.php?$qs&format=xlsx"]; }
+    if (!in_array('admin', $access[$form], true)) { $deny[] = ['admin', "$form.php?$qs"]; $deny[] = ['admin', "$form.php?$qs&format=xlsx"]; }
+}
+foreach ($schoolForms as $form => $qs) {
+    foreach (['adviser1', 'teacher3', 'college1', 'head_c', 'adviser_c'] as $who) { $deny[] = [$who, "$form.php?$qs"]; $deny[] = [$who, "$form.php?$qs&format=xlsx"]; }
+}
+foreach (['sf5a', 'sf5b'] as $form) { foreach (['adviser1', 'admin', 'teacher3', 'head_c'] as $who) { $deny[] = [$who, "$form.php?section=$g11"]; } }
+foreach (['advisory_students', 'advisory_import', 'advisory_attendance', 'advisory_health', 'advisory_books', 'advisory_values', 'advisory_remedial', 'student'] as $p) {
+    foreach (['adviser2', 'teacher3', 'college1', 'head_c', 'adviser_c'] as $who) { $deny[] = [$who, "$p.php?section=$g7"]; }
+}
+foreach (['adviser2', 'teacher3', 'head_c'] as $who) { $deny[] = [$who, "sf10_edit.php?section=$g7&student=$m1"]; $deny[] = [$who, "school_forms.php?section=$g7"]; }
+foreach (['schools.php', 'users.php', 'migrate.php'] as $p) { foreach (['head_a', 'adviser1', 'teacher3', 'college1'] as $who) { $deny[] = [$who, $p]; } }
+foreach (['sections.php', 'personnel.php'] as $p) { foreach (['adviser1', 'teacher3', 'college1'] as $who) { $deny[] = [$who, $p]; } }
+foreach (['school_forms.php', 'advisory.php'] as $p) { $deny[] = ['college1', $p]; }
+foreach (['adviser1', 'head_a', 'college1', 'adviser2'] as $who) { $deny[] = [$who, "class.php?id={$ids['old']}"]; }
+$deny[] = ['teacher3', "class.php?id={$ids['col']}"];
+$deny[] = ['head_c', "sections.php?edit=$g7"];
+$deny[] = ['head_c', 'personnel.php?edit=2'];
+foreach ($deny as [$who, $path]) {
+    $body = $c[$who]->get($path);
+    check("$who GET $path = 403", $c[$who]->status === 403, 'status ' . $c[$who]->status);
+    check("$who GET $path walang datos", strpos($body, 'Aquino') === false && substr($body, 0, 2) !== 'PK');
+}
+// SF5A/5B sa section na hindi SHS
+$c['adviser1']->get("sf5a.php?section=$g7");
+check('SF5A sa Grade 7 = 404', $c['adviser1']->status === 404);
+// Ang student ng ibang section ay hindi mabubuksan sa pamamagitan ng sariling section
+$c['adviser2']->get("sf9.php?section=$g11&student=$m1");
+check('adviser2: learner ng ibang section sa SF9 = 404', $c['adviser2']->status === 404);
+$c['adviser2']->get("sf10.php?section=$g11&student=$m1");
+check('adviser2: learner ng ibang section sa SF10 = 404', $c['adviser2']->status === 404);
+// Walang login
+$anon = new Client($base);
+$anon->get("sf1.php?section=$g7");
+check('walang login = redirect sa login', $anon->status === 302);
+
+// Mga POST ng maling role
+$before = (int)$pdo->query('SELECT COUNT(*) FROM attendance')->fetchColumn();
+$c['adviser2']->post('advisory_attendance.php', ['section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $m1, 'day' => '2026-06-01', 'status' => 'absent']);
+check('adviser2 POST attendance sa ibang section = 403', $c['adviser2']->status === 403, 'status ' . $c['adviser2']->status);
+$c['teacher3']->post('student.php', ['section' => $g7, 'lrn' => '111111111111', 'last_name' => 'Hack', 'first_name' => 'Er', 'sex' => 'M', 'status' => 'enrolled', 'date_enrolled' => '2026-06-01']);
+check('teacher3 POST student sa section = 403', $c['teacher3']->status === 403);
+$c['head_c']->post('sections.php', ['id' => $g7, 'school_id' => $C, 'school_year' => '2026-2027', 'grade_level' => '7', 'name' => 'Nakaw']);
+check('head_c POST edit ng section ng ibang paaralan = 403', $c['head_c']->status === 403);
+$c['head_a']->post('users.php', ['username' => 'bagong_head', 'full_name' => 'X', 'role' => 'school_head', 'school_id' => $A, 'password' => 'Sample-Pass-2026', 'active' => 1]);
+check('head_a POST gumawa ng user = 403 (SuperAdmin lang)', $c['head_a']->status === 403);
+$c['adviser1']->post('advisory_attendance.php', ['section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $m1, 'day' => '2026-06-01', 'status' => 'absent'], false);
+check('POST na walang CSRF token = 419', $c['adviser1']->status === 419, 'status ' . $c['adviser1']->status);
+$c['adviser1']->post('advisory_attendance.php', ['section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $ids['M11']['1'], 'day' => '2026-06-01', 'status' => 'absent']);
+check('adviser1: attendance ng learner na wala sa section = tinanggihan', $c['adviser1']->status === 302 || $c['adviser1']->status === 422, 'status ' . $c['adviser1']->status);
+$c['adviser1']->post('advisory_attendance.php', ['section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $m1, 'day' => '2026-06-12', 'status' => 'absent']);
+check('adviser1: attendance sa holiday = tinanggihan', $c['adviser1']->status === 302 || $c['adviser1']->status === 422);
+check('walang nabago sa attendance pagkatapos ng mga maling POST', (int)$pdo->query('SELECT COUNT(*) FROM attendance')->fetchColumn() === $before);
+check('walang nagawang user o section ng maling role', (int)$pdo->query("SELECT COUNT(*) FROM users WHERE username = 'bagong_head'")->fetchColumn() === 0
+    && (int)$pdo->query("SELECT COUNT(*) FROM sections WHERE name = 'Nakaw'")->fetchColumn() === 0
+    && (int)$pdo->query("SELECT COUNT(*) FROM students WHERE lrn = '111111111111'")->fetchColumn() === 0);
+
+/* ---------- 3. Mga kabuuan ---------- */
+echo "3. Mga kabuuan\n";
+$has = function (string $name, string $text, string $needle): void { check($name, strpos($text, $needle) !== false, "hinahanap: \"$needle\""); };
+// SF2, Grade 7 - Rizal, Hunyo 2026 (21 araw ng klase). Kinuwenta nang mano-mano; tingnan ang README ng tests.
+$sf2 = text_of($c['adviser1']->get("sf2.php?section=$g7&month=2026-06"));
+$has('SF2 araw ng klase', $sf2, 'No. of Days of Classes: 21');
+$has('SF2 enrolment 1st Friday', $sf2, 'Enrolment as of (1st Friday of the School Year) 11 9 20');
+$has('SF2 late enrolment', $sf2, 'Late Enrollment during the month (beyond cut-off) 0 1 1');
+$has('SF2 registered', $sf2, 'Registered Learners as of end of the month 9 11 20');
+$has('SF2 % enrolment', $sf2, 'Percentage of Enrolment as of end of the month 81.82 122.22 100.00');
+$has('SF2 ADA', $sf2, 'Average Daily Attendance 10.14 10.19 20.33');
+$has('SF2 % attendance', $sf2, 'Percentage of Attendance for the month 112.70 92.64 101.67');
+$has('SF2 5 magkakasunod', $sf2, 'Number of students absent for 5 consecutive days 1 0 1');
+$has('SF2 drop out', $sf2, 'Drop out 1 0 1');
+$has('SF2 transferred out', $sf2, 'Transferred out 1 0 1');
+$has('SF2 transferred in', $sf2, 'Transferred in 0 1 1');
+$has('SF2 pangalan ng 5 araw na absent', $sf2, 'Absent for 5 consecutive days: Aquino, Andres');
+$sf2x = (string)xlsx_text($c['adviser1']->get("sf2.php?section=$g7&month=2026-06&format=xlsx"));
+$has('SF2 xlsx ADA', $sf2x, 'Average Daily Attendance 10.14 10.19 20.33');
+// SF4
+$sf4 = text_of($c['head_a']->get("sf4.php?school=$A&sy=2026-2027&month=2026-06"));
+$has('SF4 Rizal', $sf4, 'Grade 7 Rizal Ana R. Cruz 9 11 20 10.14 10.19 20.33 112.70 92.64 101.67 0 0 0 1 0 1 1 0 1 0 0 0 1 0 1 1 0 1 0 0 0 0 1 1 0 1 1');
+$has('SF4 Bonifacio', $sf4, 'Grade 11 Bonifacio Ben T. Reyes 9 9 18 9.00 8.86 17.86 100.00 98.41 99.21');
+$has('SF4 kabuuan', $sf4, 'TOTAL 18 20 38 19.14 19.05 38.19 106.35 95.24 100.50 0 0 0 1 0 1 1 0 1 0 0 0 1 0 1 1 0 1 0 0 0 0 1 1 0 1 1');
+$sf4x = (string)xlsx_text($c['head_a']->get("sf4.php?school=$A&sy=2026-2027&month=2026-06&format=xlsx"));
+$has('SF4 xlsx kabuuan', $sf4x, 'TOTAL 18 20 38 19.14 19.05 38.19');
+// SF5, Grade 7
+$sf5 = text_of($c['adviser1']->get("sf5.php?section=$g7"));
+$has('SF5 promoted', $sf5, 'PROMOTED 6 9 15');
+$has('SF5 remedial', $sf5, 'SUMMER REMEDIAL CLASS 1 1 2');
+$has('SF5 retained', $sf5, 'RETAINED 1 1 2');
+$has('SF5 Advancing', $sf5, 'Advancing (90-100) 2 4 6');
+$has('SF5 Benchmarking', $sf5, 'Benchmarking (80-89) 4 4 8');
+$has('SF5 Connecting', $sf5, 'Connecting (75-79) 1 2 3');
+$has('SF5 Developing', $sf5, 'Developing (65-74) 1 0 1');
+$has('SF5 Emerging', $sf5, 'Emerging (64 and below) 0 1 1');
+$has('SF5 isang bagsak', $sf5, 'Hernandez, Hector, Sample 81 SUMMER REMEDIAL CLASS Mathematics');
+$has('SF5 tatlong bagsak', $sf5, 'Ilagan, Isidro, Sample 74 RETAINED English, Mathematics, Science');
+$has('SF5 MAPEH ay average ng mga bahagi (pasado)', $sf5, 'Javier, Julio, Sample 81 PROMOTED');
+$has('SF5 kulang na marka = blangko, hindi zero', $sf5, 'Katigbak, Kiko, Sample Science (incomplete)');
+$has('SF5 babala sa kulang', $sf5, 'Kulang pa: Science, Term 3: 1 mag-aaral ang wala pang marka (Katigbak)');
+check('SF5 hindi kasama ang T/O at DRP', strpos($sf5, 'Domingo, Diego') === false && strpos($sf5, 'Estrada, Emilio') === false);
+$has('SF5 bilang ng learner', $sf5, '20 <=== COMBINED');
+// SF6
+$sf6 = text_of($c['head_a']->get("sf6.php?school=$A&sy=2026-2027"));
+$has('SF6 promoted', $sf6, 'PROMOTED 6 9 15 8 9 17 14 18 32');
+$has('SF6 remedial', $sf6, 'SUMMER REMEDIAL CLASS 1 1 2 1 0 1 2 1 3');
+$has('SF6 retained', $sf6, 'RETAINED 1 1 2 0 0 0 1 1 2');
+$has('SF6 Advancing', $sf6, 'Advancing (90-100) 2 4 6 0 0 0 2 4 6');
+$has('SF6 Benchmarking', $sf6, 'Benchmarking (80-89) 4 4 8 9 9 18 13 13 26');
+$has('SF6 kabuuan', $sf6, 'TOTAL 8 11 19 9 9 18 17 20 37');
+$sf6x = (string)xlsx_text($c['admin']->get("sf6.php?school=$A&sy=2026-2027&format=xlsx"));
+$has('SF6 xlsx promoted', $sf6x, 'PROMOTED 6 9 15 8 9 17 14 18 32');
+// SF5A
+$sf5a = text_of($c['adviser2']->get("sf5a.php?section=$g11&semester=1"));
+$has('SF5A sem 1', $sf5a, 'COMPLETE 8 9 17 INCOMPLETE 1 0 1');
+$sf5a2 = text_of($c['adviser2']->get("sf5a.php?section=$g11&semester=2"));
+$has('SF5A sem 2', $sf5a2, 'COMPLETE 9 9 18 INCOMPLETE 0 0 0 REGULAR 8 9 17 IRREGULAR 1 0 1');
+$sf5b = text_of($c['adviser2']->get("sf5b.php?section=$g11"));
+$has('SF5B bilang', $sf5b, '17 <=== COMBINED');
+// SF9 at SF10
+$sf9 = text_of($c['adviser1']->get("sf9.php?section=$g7&student=$m1"));
+$has('SF9 marka', $sf9, 'Filipino 95 95 95 95 Passed');
+$has('SF9 MAPEH at mga bahagi', $sf9, 'MAPEH 95 95 95 95 Passed Music and Arts 95 95 95 95 Physical Education and Health 95 95 95 95');
+$has('SF9 general average', $sf9, 'General Average 95 PROMOTED');
+$has('SF9 award', $sf9, 'Award: Academic Excellence');
+$has('SF9 attendance', $sf9, 'No. of school days 21 21 No. of days present 16 16 No. of days absent 5 5');
+$has('SF9 core values', $sf9, "Expresses one's spiritual beliefs while respecting the spiritual beliefs of others SO AO AO");
+$m10 = text_of($c['adviser1']->get("sf9.php?section=$g7&student={$ids['M']['10']}"));
+$has('SF9 MAPEH: 72 at 78 = 75, pasado', $m10, 'MAPEH 75 75 75 75 Passed Music and Arts 72 72 72 72 Physical Education and Health 78 78 78 78');
+$m11 = text_of($c['adviser1']->get("sf9.php?section=$g7&student={$ids['M']['11']}"));
+check('SF9 kulang na term = blangko (walang 0)', (bool)preg_match('/Science 82 82 Araling Panlipunan/', $m11), substr($m11, (int)strpos($m11, 'Science'), 60));
+$has('SF9 walang general average kapag kulang', $m11, 'General Average Descriptors');
+$sf10 = text_of($c['adviser1']->get("sf10.php?section=$g7&student=$m1"));
+$has('SF10 record mula sa ibang paaralan', $sf10, 'Sample Elementary School');
+$has('SF10 block ng system', $sf10, 'Classified as Grade: Grade 7 Section: Rizal School Year: 2026-2027 Name of Adviser/Teacher: Ana R. Cruz');
+check('SF10 nakaayos ayon sa school year', strpos($sf10, '2025-2026') < strpos($sf10, '2026-2027'));
+$sf10r = text_of($c['adviser1']->get("sf10.php?section=$g7&student={$ids['M']['8']}"));
+$has('SF10 remedial: (72 + 80) / 2 = 76', $sf10r, 'Mathematics 72 80 76 Passed');
+// SF1, SF3, SF7, SF8
+$sf1 = text_of($c['adviser1']->get("sf1.php?section=$g7"));
+$has('SF1 lalaki', $sf1, '11 <=== TOTAL MALE');
+$has('SF1 babae', $sf1, '11 <=== TOTAL FEMALE');
+$has('SF1 BoSY/EoSY', $sf1, 'MALE 11 9 FEMALE 9 11 TOTAL 20 20');
+$has('SF1 remark ng T/O', $sf1, 'T/O 06/22/2026 - Lumipat sa Sample Public School (P)');
+$has('SF1 remark ng LE', $sf1, 'LE 06/10/2026 - Nagkasakit');
+$has('SF1 edad sa 1st Friday', $sf1, 'Aquino, Andres, Sample M 01/15/2013 13');
+$sf3 = text_of($c['adviser1']->get("sf3.php?section=$g7"));
+$has('SF3 kabuuan', $sf3, 'TOTAL LEARNERS | TOTAL COPIES 22 3 22 0');
+$sf7 = text_of($c['head_a']->get("sf7.php?school=$A"));
+$has('SF7 teaching load', $sf7, 'Filipino 7 - Rizal M-F 7:30 AM 8:15 AM 450');
+$has('SF7 advisory mula sa sections', $sf7, 'Adviser: Grade 7 - Rizal');
+$has('SF7 buod ng pondo', $sf7, 'Administrative Aide Contractual Local School Board 0 1');
+$sf8 = text_of($c['adviser1']->get("sf8.php?section=$g7"));
+$has('SF8 kabuuang nasukat', $sf8, 'TOTAL ASSESSED 9 11 20');
+
+/* ---------- 4. Mga gawain ng adviser (may bisa) ---------- */
+echo "4. Pag-encode\n";
+$a = $c['adviser1'];
+$body = $a->post('student.php', ['section' => $g7, 'lrn' => '12345', 'last_name' => '', 'first_name' => 'Bago', 'sex' => 'M', 'status' => 'enrolled', 'date_enrolled' => '2026-06-01']);
+check('maling LRN: ipinakita ang error nang inline', $a->status === 200 && strpos($body, 'Dapat eksaktong 12 numero ang LRN.') !== false && strpos($body, 'Ilagay ang apelyido.') !== false);
+$dupe = $pdo->query('SELECT lrn FROM students WHERE id = ' . (int)$ids['M11']['1'])->fetchColumn();
+$body = $a->post('student.php', ['section' => $g7, 'lrn' => $dupe, 'last_name' => 'Dobleng', 'first_name' => 'LRN', 'sex' => 'M', 'status' => 'enrolled', 'date_enrolled' => '2026-06-01']);
+check('LRN na naka-enrol na: tinanggihan', $a->status === 200 && strpos($body, 'Naka-enrol na ang LRN na ito') !== false);
+$a->post('student.php', ['section' => $g7, 'lrn' => '500000000001', 'last_name' => 'Bagong', 'first_name' => 'Lipat', 'sex' => 'F', 'birthdate' => '2013-05-05', 'status' => 'transferred_in', 'date_enrolled' => '2026-07-06', 'enrol_remarks' => 'Mula sa Sample School']);
+check('nadagdag ang learner (T/I)', $a->status === 302, 'status ' . $a->status);
+$newId = (int)$pdo->query("SELECT id FROM students WHERE lrn = '500000000001'")->fetchColumn();
+check('hinila ang bagong learner sa mga naka-link na subject class', (int)$pdo->query("SELECT COUNT(*) FROM learners WHERE student_id = $newId")->fetchColumn() === 9);
+$rows = "LRN\tLast Name\tFirst Name\tMiddle Name\tExt\tSex\tBirth Date\n500000000002\tImport\tUna\tX\t\tF\t03/04/2013\n500000000003\tImport\tDalawa\t\t\tLalaki\t2013-08-09\n";
+$a->post('advisory_import.php', ['section' => $g7, 'rows' => $rows]);
+check('import ng 2 hanay mula sa paste', $a->status === 302 && (int)$pdo->query("SELECT COUNT(*) FROM students WHERE last_name = 'Import'")->fetchColumn() === 2, 'status ' . $a->status);
+$body = $a->post('advisory_import.php', ['section' => $g7, 'rows' => "500000000004\tOk\tIsa\t\t\tM\n12\tMali\tLrn\t\t\tM\n500000000004\tDoble\tLrn\t\t\tF\n"]);
+check('import na may mali: walang na-save at may mensahe kada hanay', $a->status === 200 && strpos($body, 'Walang na-save.') !== false && strpos($body, 'Dapat eksaktong 12 numero ang LRN.') !== false
+    && strpos($body, 'Nadoble ang LRN') !== false && (int)$pdo->query("SELECT COUNT(*) FROM students WHERE lrn = '500000000004'")->fetchColumn() === 0);
+$csrf = $a->csrf();
+$json = $a->request('advisory_attendance.php', ['csrf' => $csrf, 'section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $ids['M']['6'], 'day' => '2026-06-01', 'status' => 'tardy'], ['X-Requested-With: fetch']);
+check('attendance toggle (AJAX)', $a->status === 200 && strpos($json, '"ok":true') !== false, $json);
+$a->request('advisory_attendance.php', ['csrf' => $csrf, 'section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $ids['M']['6'], 'day' => '2026-06-01', 'status' => 'present'], ['X-Requested-With: fetch']);
+check('attendance ibinalik sa present', (int)$pdo->query('SELECT COUNT(*) FROM attendance')->fetchColumn() === $before);
+$a->post('advisory_attendance.php', ['section' => $g7, 'month' => '2026-07', 'action' => 'weekdays']);
+check('Hulyo: naitakda ang Lunes-Biyernes (23 araw)', (int)$pdo->query("SELECT COUNT(*) FROM school_days WHERE section_id = $g7 AND day LIKE '2026-07-%'")->fetchColumn() === 23);
+$enrolId = (int)$pdo->query("SELECT id FROM enrolments WHERE student_id = $newId")->fetchColumn();
+$body = $a->post('advisory_students.php', ['section' => $g7, 'enrol_id' => $enrolId, 'status' => 'dropped', 'effective_date' => '', 'remarks' => '']);
+check('status na kulang ang petsa at dahilan: inline na error', $a->status === 200 && strpos($body, 'Ilagay ang petsa kung kailan ito nagkabisa.') !== false && strpos($body, 'Ilagay ang dahilan ng pag-drop.') !== false);
+$a->post('advisory_students.php', ['section' => $g7, 'enrol_id' => $enrolId, 'status' => 'dropped', 'effective_date' => '2026-07-20', 'remarks' => 'b.1. Illness']);
+check('status: dropped, nananatili ang T/I code', $pdo->query("SELECT CONCAT(status, '|', entry_code) FROM enrolments WHERE id = $enrolId")->fetchColumn() === 'dropped|T/I');
+$a->post('advisory_health.php', ['section' => $g7, 'measured_on' => '2026-07-10', 'w' => [$ids['M']['1'] => '41'], 'h' => [$ids['M']['1'] => '1.50'], 'r' => [$ids['M']['1'] => '']]);
+check('health: BMI 18.22 at kategorya', $pdo->query("SELECT CONCAT(bmi, '|', bmi_category, '|', hfa_category) FROM health_records WHERE measured_on = '2026-07-10'")->fetchColumn() === '18.22|Normal|Normal');
+$body = $a->post('advisory_health.php', ['section' => $g7, 'measured_on' => '2026-07-11', 'w' => [$ids['M']['1'] => '41'], 'h' => [$ids['M']['1'] => '150'], 'r' => [$ids['M']['1'] => '']]);
+check('health: tangkad na nasa cm ay tinanggihan', $a->status === 200 && strpos($body, 'Tangkad: sa metro') !== false);
+$a->post('advisory_values.php', ['section' => $g7, 'term' => 2, 'v' => [$ids['F']['1'] => ['md1' => 'AO', 'mk1' => 'RO', 'xx' => 'AO']]]);
+check('core values na-save (2, hindi 3)', (int)$pdo->query("SELECT COUNT(*) FROM sf9_values WHERE student_id = {$ids['F']['1']}")->fetchColumn() === 2);
+// Subject teacher: i-link ang lumang klase? Hindi; gumawa ng bagong klase at i-link sa section
+$t = $c['teacher3'];
+$t->post('classes.php', ['subject' => 'Homeroom Guidance 7', 'school_year' => '2026-2027', 'grade_level' => '7', 'section_label' => '', 'semester' => '']);
+check('teacher3 gumawa ng klase', $t->status === 302);
+$newClass = (int)$pdo->query("SELECT id FROM classes WHERE subject = 'Homeroom Guidance 7'")->fetchColumn();
+$body = $t->post('class.php', ['id' => $newClass, 'action' => 'save_link', 'section_id' => $g7, 'learning_area' => 'Filipino']);
+check('dobleng learning area sa section: tinanggihan', $t->status === 200 && strpos($body, 'May ibang klase nang naka-link') !== false);
+$body = $t->post('class.php', ['id' => $newClass, 'action' => 'save_link', 'section_id' => $ids['secC'], 'learning_area' => 'Filipino']);
+check('link sa section ng ibang paaralan: tinanggihan', $t->status === 200 && strpos($body, 'Hindi makita ang section') !== false);
+$t->post('class.php', ['id' => $newClass, 'action' => 'save_link', 'section_id' => $g7, 'learning_area' => 'TLE']);
+// TLE ay may klase na rin; gamitin ang bagong grade 11 subject para sa matagumpay na link
+$t->post('classes.php', ['subject' => 'Kasaysayan 11', 'school_year' => '2026-2027', 'grade_level' => '11', 'section_label' => '', 'semester' => '2']);
+$c11 = (int)$pdo->query("SELECT id FROM classes WHERE subject = 'Kasaysayan 11'")->fetchColumn();
+$t->post('class.php', ['id' => $c11, 'action' => 'save_link', 'section_id' => $g11, 'learning_area' => 'Pag-aaral ng Kasaysayan at Lipunang Pilipino']);
+check('I-link sa section: nahila ang 18 learner', $t->status === 302 && (int)$pdo->query("SELECT COUNT(*) FROM learners WHERE class_id = $c11 AND student_id IS NOT NULL")->fetchColumn() === 18, 'status ' . $t->status);
+$item = (int)$pdo->query("SELECT id FROM items WHERE class_id = {$ids['old']} AND term = 1 LIMIT 1")->fetchColumn();
+$lrn = (int)$pdo->query("SELECT id FROM learners WHERE class_id = {$ids['old']} LIMIT 1")->fetchColumn();
+$t->post('class.php', ['id' => $ids['old'], 'action' => 'save_scores', 'term' => 1, 'payload' => json_encode(["$item:$lrn" => '95', "$item:999999" => '50'])]);
+check('lumang learner na walang student_id: gumagana pa rin ang iskor', (float)$pdo->query("SELECT score FROM scores WHERE item_id = $item AND learner_id = $lrn")->fetchColumn() === 95.0);
+$t->post('class.php', ['id' => $ids['old'], 'action' => 'save_scores', 'term' => 1, 'payload' => json_encode(["$item:$lrn" => '150'])]);
+check('iskor na lampas sa pinakamataas: hindi na-save', (float)$pdo->query("SELECT score FROM scores WHERE item_id = $item AND learner_id = $lrn")->fetchColumn() === 95.0);
+$old = text_of($t->get("class.php?id={$ids['old']}&view=grades"));
+$has('lumang klase: marka pa rin (transmutation 70% = 81)', $old, 'Bello, Nena 81 81 81 81 Passed');
+$col = text_of($c['college1']->get("class.php?id={$ids['col']}&view=grades"));
+$has('College: 88% = 88 (walang transmutation)', $col, 'Castro, Omar 88 88 88 88 Passed');
+check('College: walang School Forms sa menu', strpos($c['college1']->get('index.php'), 'school_forms.php') === false);
+// SuperAdmin: gumawa ng school head at section
+$ad = $c['admin'];
+$ad->post('users.php', ['username' => 'head_new', 'full_name' => 'Bagong Head', 'role' => 'school_head', 'school_id' => $C, 'password' => 'Sample-Pass-2026', 'active' => 1]);
+check('SuperAdmin gumawa ng school head', $ad->status === 302 && $pdo->query("SELECT role FROM users WHERE username = 'head_new'")->fetchColumn() === 'school_head');
+$body = $ad->post('users.php', ['username' => 'head_col', 'full_name' => 'X', 'role' => 'school_head', 'school_id' => $ids['B'], 'password' => 'Sample-Pass-2026', 'active' => 1]);
+check('school head sa College: tinanggihan', $ad->status === 200 && strpos($body, 'Para lang sa K-12') !== false);
+$ad->post('sections.php', ['school_id' => $A, 'school_year' => '2026-2027', 'grade_level' => '8', 'name' => 'Mabini', 'adviser_id' => 4]);
+check('SuperAdmin gumawa ng section na may adviser', $ad->status === 302 && (int)$pdo->query("SELECT adviser_id FROM sections WHERE name = 'Mabini'")->fetchColumn() === 4);
+$body = $ad->post('sections.php', ['school_id' => $A, 'school_year' => '2026-2027', 'grade_level' => '8', 'name' => 'Luna', 'adviser_id' => 6]);
+check('adviser mula sa ibang paaralan: tinanggihan', $ad->status === 200 && strpos($body, 'Dapat aktibong teacher ng paaralang ito') !== false);
+$body = $ad->post('migrate.php', []);
+check('migrate.php: wala nang kailangang i-upgrade', strpos($body, 'Wala nang kailangang i-upgrade') !== false);
+
+/* ---------- 5. Bilis: 2,000 learner sa isang paaralan (opsyonal: php tests/e2e.php --big) ---------- */
+if (in_array('--big', $argv, true)) {
+    echo "5. Bilis (paaralang may 2,000 learner)\n";
+    $big = json_decode((string)file_get_contents(__DIR__ . '/out/big.json'), true);
+    foreach (["sf4.php?school={$big['school']}&sy=2026-2027&month=2026-06", "sf6.php?school={$big['school']}&sy=2026-2027", "sf5.php?section={$big['section']}", "sf2.php?section={$big['section']}&month=2026-06", "sf9.php?section={$big['section']}&all=1", "sf1.php?section={$big['section']}"] as $path) {
+        $who = strpos($path, 'sf5') === 0 || strpos($path, 'sf2') === 0 || strpos($path, 'sf9') === 0 ? 'head_big' : 'admin';
+        if (!isset($c[$who])) { $c[$who] = new Client($base); $c[$who]->login($who, $ids['password']); }
+        $t0 = microtime(true);
+        $body = $c[$who]->get($path);
+        $sec = microtime(true) - $t0;
+        printf("   %-55s %.2fs %dKB\n", $path, $sec, strlen($body) / 1024);
+        check("bilis $path", $c[$who]->status === 200 && has_php_error($body) === null && $sec < 5.0, sprintf('%.2fs status %d %s', $sec, $c[$who]->status, (string)has_php_error($body)));
+    }
+}
+
+echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
+exit($fails ? 1 : 0);

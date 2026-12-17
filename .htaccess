@@ -1,0 +1,13 @@
+# Huwag ipakita ang listahan ng mga file
+Options -Indexes
+
+# Bawal buksan nang direkta ang config, SQL, at mga dokumento
+<FilesMatch "^(config\.php|config\.sample\.php|.*\.(sql|md|log|zip|sh))$">
+  Require all denied
+</FilesMatch>
+
+# Bawal ang buong folder na ito mula sa browser
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(inc|install|tests|reference)(/|$) - [F,L]
+</IfModule>
