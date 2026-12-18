@@ -74,12 +74,26 @@ if (get_str('format') === 'xlsx') {
     foreach ($targets as $l) {
         $id = (int)$l['id'];
         $rows = xlsx_header_rows("School Form 9 (SF9) Learner's Progress Report Card", $cfg['policy'], sf_header_pairs($section, $section));
-        $rows[] = [xc('Name:', 'b'), xc(person_name($l), ''), '', xc('LRN:', 'b'), xc($l['lrn'], ''), '', xc('Sex:', 'b'), xc($l['sex'], ''), xc('Age:', 'b'), xc(age_on($l['birthdate'], $syInfo['first_friday']) ?? '', '')];
+        // Mga column: A = learning area / core value, B pataas = makikitid na column (9). Ang mahahabang teksto ay naka-merge.
+        $mer = [];
+        $rn = count($rows) + 1;
+        $rows[] = [xc('Name: ' . person_name($l), 'b'), '', '', '', xc('LRN: ' . $l['lrn'], 'b'), '', '', '', xc('Sex: ' . $l['sex'], 'b'), '', xc('Age: ' . (age_on($l['birthdate'], $syInfo['first_friday']) ?? ''), 'b')];
+        array_push($mer, "A$rn:D$rn", "E$rn:H$rn", "I$rn:J$rn", "K$rn:L$rn");
         $rows[] = [];
         $rows[] = [xc('REPORT ON LEARNING PROGRESS AND ACHIEVEMENT', 'b')];
-        $rows[] = xrow(array_merge(['Learning Areas'], array_values($cfg['terms']), ['Final Grade', 'Remarks']), 'h');
-        foreach ($gradeRows($id) as $r) { $rows[] = array_merge([xc(($r[6] ? '    ' : '') . $r[0])], xrow(array_slice($r, 1, 5), 'dc')); }
-        $rows[] = array_merge([xc('General Average', 'db')], xrow(array_merge(array_fill(0, count($termKeys), ''), [show_grade($g['students'][$id]['ga_round']), $remarkOf($id)]), 'dbc'));
+        $nt = count($termKeys);
+        $rc = xcol($nt + 3); $rc2 = xcol($nt + 5);   // Remarks: 3 column ang sakop
+        $rn = count($rows) + 1;
+        $rows[] = xrow(array_merge(['Learning Areas'], array_values($cfg['terms']), ['Final Grade', 'Remarks', '', '']), 'hH24');
+        $mer[] = "$rc$rn:$rc2$rn";
+        foreach ($gradeRows($id) as $r) {
+            $rn = count($rows) + 1;
+            $rows[] = array_merge([xc(($r[6] ? '    ' : '') . $r[0])], xrow(array_merge(array_slice($r, 1, 5), ['', '']), 'dc'));
+            $mer[] = "$rc$rn:$rc2$rn";
+        }
+        $rn = count($rows) + 1;
+        $rows[] = array_merge([xc('General Average', 'db')], xrow(array_merge(array_fill(0, $nt, ''), [show_grade($g['students'][$id]['ga_round']), $remarkOf($id), '', '']), 'dbcwH24'));
+        $mer[] = "$rc$rn:$rc2$rn";
         $rows[] = [];
         $rows[] = [xc('REPORT ON ATTENDANCE', 'b')];
         $rows[] = xrow(array_merge([''], array_map(fn($m) => substr($m, 0, 3), array_values($months)), ['Total']), 'h');
@@ -87,13 +101,27 @@ if (get_str('format') === 'xlsx') {
         foreach (['days' => 'No. of school days', 'present' => 'No. of days present', 'absent' => 'No. of days absent'] as $k => $label) { $rows[] = array_merge([xc($label)], xrow($a[$k], 'dc')); }
         $rows[] = [];
         $rows[] = [xc("REPORT ON LEARNER'S OBSERVED VALUES", 'b')];
-        $rows[] = xrow(array_merge(['Core Values', 'Behavior Statements'], array_values($cfg['terms'])), 'h');
+        $rn = count($rows) + 1;
+        $rows[] = xrow(array_merge(['Core Values', 'Behavior Statements', '', '', '', '', ''], array_values($cfg['terms'])), 'h');
+        $mer[] = "B$rn:G$rn";
         foreach ($cfg['core_values'] as $core => $behaviors) {
-            foreach ($behaviors as $bk => $text) { $rows[] = array_merge([xc($core), xc($text, 'dw')], xrow(array_map(fn($t) => $values[$id][$bk][$t] ?? '', $termKeys), 'dc')); }
+            $first = count($rows) + 1;
+            foreach ($behaviors as $bk => $text) {
+                $rn = count($rows) + 1;
+                $rows[] = array_merge([xc($rn === $first ? $core : '', 'db'), xc($text, 'dwH26')], xrow(['', '', '', '', ''], 'd'), xrow(array_map(fn($t) => $values[$id][$bk][$t] ?? '', $termKeys), 'dc'));
+                $mer[] = "B$rn:G$rn";
+            }
+            if ($rn > $first) { $mer[] = "A$first:A$rn"; }
         }
         $rows[] = [];
-        $rows[] = [xc('Adviser: ' . ($section['adviser_name'] ?? ''), ''), '', '', xc('School Head: ' . $section['head_name'], '')];
-        $sheets[$l['last_name'] . ' ' . mb_substr($l['first_name'], 0, 12)] = [$rows, [1 => 34, 2 => 44] + array_fill(3, 12, 9)];
+        $rows[] = [xc('Marking: ' . implode('; ', array_map(fn($k, $v) => $k . ' - ' . $v, array_keys($cfg['value_marks']), $cfg['value_marks'])), '')];
+        $rows[] = [];
+        $rows[] = [];
+        $rn = count($rows) + 1;
+        $rows[] = ['<center><b>' . xt(mb_strtoupper($section['adviser_name'] ?? '')) . '</b></center>', '', '', '', '', '', '<center><b>' . xt(mb_strtoupper($section['head_name'])) . '</b></center>'];
+        $rows[] = ['<center>Adviser</center>', '', '', '', '', '', '<center>School Head</center>'];
+        array_push($mer, 'A' . $rn . ':D' . $rn, 'G' . $rn . ':L' . $rn, 'A' . ($rn + 1) . ':D' . ($rn + 1), 'G' . ($rn + 1) . ':L' . ($rn + 1));
+        $sheets[$l['last_name'] . ' ' . mb_substr($l['first_name'], 0, 12)] = [$rows, [1 => 32] + array_fill(2, 12, 9.5), $mer];
     }
     if (!$sheets) { abort(404, 'Walang mag-aaral na maipapakita.'); }
     xlsx_send_sheets('SF9_' . $section['grade_level'] . '-' . $section['name'] . ($studentId ? '_' . $byId[$studentId]['last_name'] : '_lahat') . '.xlsx', $sheets);

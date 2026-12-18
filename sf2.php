@@ -43,8 +43,11 @@ $cell = function (array $l, string $d) use ($isDay, $att): string {
 if (get_str('format') === 'xlsx') {
     require __DIR__ . '/inc/xlsx.php';
     $rows = xlsx_header_rows($title, $sub, $pairs);
-    $rows[] = xrow(array_merge(['No.', "LEARNER'S NAME (Last Name, First Name, Middle Name)"], array_map(fn($d) => (int)substr($d, 8), $cols), ['ABSENT', 'TARDY', 'REMARKS']), 'h');
-    $rows[] = xrow(array_merge(['', ''], array_map(fn($d) => $dow[(int)date('N', strtotime($d))], $cols), ['Total for the Month', '', '']), 'h');
+    $h1 = count($rows) + 1;
+    $nc = count($cols);
+    $rows[] = xrow(array_merge(['No.', "LEARNER'S NAME\n(Last Name, First Name, Middle Name)"], array_map(fn($d) => (int)substr($d, 8), $cols), ['Total for the Month', '', 'REMARKS (If DROPPED OUT, state reason, please refer to legend number 2. If TRANSFERRED IN/OUT, write the name of School.)']), 'hH24');
+    $rows[] = xrow(array_merge(['', ''], array_map(fn($d) => strtoupper($dow[(int)date('N', strtotime($d))]), $cols), ['ABSENT', 'TARDY', '']), 'hH24');
+    $mer = ['A' . $h1 . ':A' . ($h1 + 1), 'B' . $h1 . ':B' . ($h1 + 1), xcol($nc + 3) . $h1 . ':' . xcol($nc + 4) . $h1, xcol($nc + 5) . $h1 . ':' . xcol($nc + 5) . ($h1 + 1)];
     foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $label) {
         foreach ($groups[$sx] as $i => $l) {
             $line = [xc($i + 1, 'dc'), xc(person_name($l))];
@@ -55,17 +58,23 @@ if (get_str('format') === 'xlsx') {
     }
     $rows[] = xrow(array_merge(['', 'Combined TOTAL PER DAY'], array_map(fn($d) => isset($isDay[$d]) ? $r['per_day'][$d]['T'] : '', $cols), ['', '', '']), 'dbc');
     $rows[] = [];
-    $rows[] = ['', xc('Codes: (blank) - Present; (x) - Absent; T - Tardy (half-shaded sa naka-print na form)', '')];
+    $rows[] = ['', xc('1. CODES FOR CHECKING ATTENDANCE: (blank) - Present; (x) - Absent; T - Tardy (half shaded on the printed form)', '')];
     $rows[] = ['', xc('Month: ' . $months[$ym], 'b'), '', xc('No. of Days of Classes: ' . $r['n_days'], 'b')];
-    $rows[] = xrow(['', 'Summary', 'M', 'F', 'TOTAL'], 'h');
+    // Summary: bawat bilang ay sakop ang 3 makikitid na column ng petsa para hindi maputol
+    $sumRow = function (array $c, string $st) use (&$rows, &$mer): void {
+        $rn = count($rows) + 1;
+        $rows[] = ['', xc($c[0], $st === 'h' ? 'h' : 'dw'), xc($c[1], $st), xc('', $st), xc('', $st), xc($c[2], $st), xc('', $st), xc('', $st), xc($c[3], $st), xc('', $st), xc('', $st)];
+        array_push($mer, "C$rn:E$rn", "F$rn:H$rn", "I$rn:K$rn");
+    };
+    $sumRow(['Summary', 'M', 'F', 'TOTAL'], 'h');
     foreach ($summary as [$label, $v, $dec]) {
-        $rows[] = [xc('', ''), xc($label), xc($dec ? pct2($v['M']) : $v['M'], 'dc'), xc($dec ? pct2($v['F']) : $v['F'], 'dc'), xc($dec ? pct2($v['T']) : $v['T'], 'dc')];
+        $sumRow([$label, $dec ? pct2($v['M']) : $v['M'], $dec ? pct2($v['F']) : $v['F'], $dec ? pct2($v['T']) : $v['T']], 'dc');
     }
     $rows[] = [];
     $rows[] = ['', xc('I certify that this is a true and correct report.', '')];
     $rows[] = ['', xc($section['adviser_name'] ?? '', 'b'), '', '', '', '', xc('Attested by: ' . $section['head_name'], 'b')];
     $rows[] = ['', xc('(Signature of Teacher over Printed Name)', ''), '', '', '', '', xc('(Signature of School Head over Printed Name)', '')];
-    xlsx_send('SF2_' . $section['grade_level'] . '-' . $section['name'] . '_' . $ym . '.xlsx', 'SF2', $rows, [1 => 5, 2 => 38] + array_fill(3, count($cols), 4.5) + [count($cols) + 5 => 40]);
+    xlsx_send('SF2_' . $section['grade_level'] . '-' . $section['name'] . '_' . $ym . '.xlsx', 'SF2', $rows, [1 => 5, 2 => 38] + array_fill(3, count($cols), 4.5) + [count($cols) + 3 => 9, count($cols) + 4 => 9, count($cols) + 5 => 40], $mer);
 }
 
 page_header('SF2 · ' . section_title($section), ['print' => 'A4 landscape', 'margin' => '6mm']);

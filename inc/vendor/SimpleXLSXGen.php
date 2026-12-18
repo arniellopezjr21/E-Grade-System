@@ -196,8 +196,8 @@ class SimpleXLSXGen
                 . ' xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"' . "\r\n"
                 . ' xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac"' . "\r\n"
                 . ' xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">' . "\r\n"
-                .'<dimension ref="{REF}"/>'."\r\n"
-                ."{SHEETVIEWS}\r\n{COLS}\r\n{ROWS}\r\n{AUTOFILTER}{MERGECELLS}{HYPERLINKS}{VML}</worksheet>",
+                .'{SHEETPR}<dimension ref="{REF}"/>'."\r\n"
+                ."{SHEETVIEWS}\r\n{COLS}\r\n{ROWS}\r\n{AUTOFILTER}{MERGECELLS}{HYPERLINKS}{PAGESETUP}{VML}</worksheet>",
             'xl/worksheets/_rels/sheet1.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\r\n"
                 .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{RELS}</Relationships>',
             'xl/sharedStrings.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\r\n"
@@ -210,7 +210,7 @@ class SimpleXLSXGen
                 .'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
             'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\r\n"
                 .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'."\r\n"
-                .'<fileVersion appName="{APP}"/><sheets>{SHEETS}</sheets></workbook>',
+                .'<fileVersion appName="{APP}"/><sheets>{SHEETS}</sheets>{DEFINEDNAMES}</workbook>',
             'xl/comments1.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\r\n"
                 . '<comments' . "\r\n"
                 . ' xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' . "\r\n"
@@ -386,8 +386,16 @@ class SimpleXLSXGen
                 foreach ($this->sheets as $k => $v) {
                     $s .= '<sheet name="' . self::esc($v['name']) . '" sheetId="' . ($k + 1) . '" r:id="rId' . ($k + 1) . '"/>';
                 }
-                $search = ['{SHEETS}', '{APP}'];
-                $replace = [$s, self::esc($this->application)];
+                // E-Grade: print titles (inuulit na header rows) kada sheet
+                $dn = '';
+                foreach ($this->sheets as $k => $v) {
+                    if (!empty($v['page']['titles'])) {
+                        list($t1, $t2) = $v['page']['titles'];
+                        $dn .= '<definedName name="_xlnm.Print_Titles" localSheetId="' . $k . '">' . self::esc("'" . str_replace("'", "''", $v['name']) . "'") . '!$' . (int)$t1 . ':$' . (int)$t2 . '</definedName>';
+                    }
+                }
+                $search = ['{SHEETS}', '{APP}', '{DEFINEDNAMES}'];
+                $replace = [$s, self::esc($this->application), $dn ? '<definedNames>' . $dn . '</definedNames>' : ''];
                 $template = str_replace($search, $replace, $template);
                 $this->_writeEntry($fh, $cdrec, $cfilename, $template);
                 $entries++;
@@ -973,7 +981,7 @@ class SimpleXLSXGen
                             } elseif (preg_match('/^(\d\d\d\d)-(\d\d)-(\d\d)$/', $v, $m)) {
                                 $cv = self::date2excel($m[1], $m[2], $m[3]);
                                 $N = self::N_DATE; // [14] mm-dd-yy
-                            } elseif (preg_match('/^(\d\d)\/(\d\d)\/(\d\d\d\d)$/', $v, $m)) {
+                            } elseif (false && preg_match('/^(\d\d)\/(\d\d)\/(\d\d\d\d)$/', $v, $m)) {
                                 $cv = self::date2excel($m[3], $m[2], $m[1]);
                                 $N = self::N_DATE; // [14] mm-dd-yy
                             } elseif (preg_match('/^(\d\d):(\d\d):(\d\d)$/', $v, $m)) {
@@ -982,7 +990,7 @@ class SimpleXLSXGen
                             } elseif (preg_match('/^(\d\d\d\d)-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/', $v, $m)) {
                                 $cv = self::date2excel($m[1], $m[2], $m[3], $m[4], $m[5], $m[6]);
                                 $N = ((int)$m[1] === 0) ? self::N_TIME : self::N_DATETIME; // [22] m/d/yy h:mm
-                            } elseif (preg_match('/^(\d\d)\/(\d\d)\/(\d\d\d\d) (\d\d):(\d\d):(\d\d)$/', $v, $m)) {
+                            } elseif (false && preg_match('/^(\d\d)\/(\d\d)\/(\d\d\d\d) (\d\d):(\d\d):(\d\d)$/', $v, $m)) {
                                 $cv = self::date2excel($m[3], $m[2], $m[1], $m[4], $m[5], $m[6]);
                                 $N = self::N_DATETIME; // [22] m/d/yy h:mm
                             } elseif (preg_match('/^[0-9\.\-\+]+$/', $v)) { // Long Number (card, phone, serial)?
@@ -1128,9 +1136,18 @@ class SimpleXLSXGen
         //restore locale
         setlocale(LC_NUMERIC, $_loc);
 
+        // E-Grade: page setup (papel, orientation, fit sa lapad)
+        $SHEETPR = ''; $PAGESETUP = '';
+        if (!empty($this->sheets[$idx]['page'])) {
+            $pg = $this->sheets[$idx]['page'];
+            $SHEETPR = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+            $PAGESETUP = '<printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>'
+                . '<pageSetup paperSize="' . (int)$pg['paper'] . '" orientation="' . ($pg['orientation'] === 'portrait' ? 'portrait' : 'landscape') . '" fitToWidth="1" fitToHeight="0"/>';
+        }
         return str_replace(
-            ['{REF}', '{COLS}', '{ROWS}', '{AUTOFILTER}', '{MERGECELLS}', '{HYPERLINKS}', '{SHEETVIEWS}', '{VML}'],
+            ['{SHEETPR}', '{PAGESETUP}', '{REF}', '{COLS}', '{ROWS}', '{AUTOFILTER}', '{MERGECELLS}', '{HYPERLINKS}', '{SHEETVIEWS}', '{VML}'],
             [
+                $SHEETPR, $PAGESETUP,
                 $REF,
                 implode("\r\n", $COLS),
                 implode("\r\n", $ROWS),
@@ -1221,6 +1238,13 @@ class SimpleXLSXGen
     public function autoFilter($range)
     {
         $this->sheets[$this->curSheet]['autofilter'] = $range;
+        return $this;
+    }
+
+    /** E-Grade: ['paper' => 9 (A4) | 5 (Legal), 'orientation' => 'landscape'|'portrait', 'titles' => [row1, row2] | null] */
+    public function setPage(array $page)
+    {
+        $this->sheets[$this->curSheet]['page'] = $page;
         return $this;
     }
 

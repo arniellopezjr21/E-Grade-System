@@ -242,6 +242,7 @@ $has('SF2 drop out', $sf2, 'Drop out 1 0 1');
 $has('SF2 transferred out', $sf2, 'Transferred out 1 0 1');
 $has('SF2 transferred in', $sf2, 'Transferred in 0 1 1');
 $has('SF2 pangalan ng 5 araw na absent', $sf2, 'Absent for 5 consecutive days: Aquino, Andres');
+$has('SF1 xlsx petsa ay mm/dd/yyyy na teksto', (string)xlsx_text($c['adviser1']->get("sf1.php?section=$g7&format=xlsx")), '01/15/2013');
 $sf2x = (string)xlsx_text($c['adviser1']->get("sf2.php?section=$g7&month=2026-06&format=xlsx"));
 $has('SF2 xlsx ADA', $sf2x, 'Average Daily Attendance 10.14 10.19 20.33');
 // SF4

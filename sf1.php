@@ -30,7 +30,14 @@ $legend = [['Transferred Out', 'T/O', 'Name of Public (P) Private (PR) School & 
 if (get_str('format') === 'xlsx') {
     require __DIR__ . '/inc/xlsx.php';
     $rows = xlsx_header_rows($title, $sub, $pairs);
-    $rows[] = xrow(array_merge(['No.'], $cols), 'h');
+    $h1 = count($rows) + 1;
+    $rows[] = xrow(['No.', 'LRN', "NAME\n(Last Name, First Name, Middle Name)", 'Sex (M/F)', "BIRTH DATE\n(mm/dd/yyyy)", 'AGE as of 1st Friday of the School Year', 'BIRTH PLACE (Province)', 'MOTHER TONGUE', "IP\n(Ethnic Group)", 'RELIGION',
+        'ADDRESS', '', '', '', 'PARENTS', '', "GUARDIAN\n(If not Parent)", '', 'Contact Number of Parent or Guardian', 'Learning Modality', 'REMARKS'], 'hH20');
+    $rows[] = xrow(['', '', '', '', '', '', '', '', '', '', "House #/ Street/ Sitio/\nPurok", 'Barangay', 'Municipality/ City', 'Province', "Father's Name (Last Name, First Name, Middle Name)",
+        "Mother's Maiden Name (Last Name, First Name, Middle Name)", 'Name', 'Relation-ship', '', '', '(Please refer to the legend on last page)'], 'hH42');
+    $h2 = $h1 + 1;
+    $mer = ["K$h1:N$h1", "O$h1:P$h1", "Q$h1:R$h1"];
+    foreach (['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'S', 'T'] as $c) { $mer[] = "$c$h1:$c$h2"; }
     foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $label) {
         foreach ($groups[$sx] as $i => $l) { $rows[] = xrow(array_merge([$i + 1], $line($l)), 'dw'); }
         $rows[] = xrow(array_merge(['', '', '<=== TOTAL ' . $label . ': ' . count($groups[$sx])], array_fill(0, count($cols) - 2, '')), 'db');
@@ -46,7 +53,7 @@ if (get_str('format') === 'xlsx') {
     $rows[] = ['', xc('Prepared by: ' . ($section['adviser_name'] ?? ''), ''), '', '', '', xc('Certified Correct: ' . $section['head_name'], '')];
     $rows[] = ['', xc('(Signature of Adviser over Printed Name)', ''), '', '', '', xc('(Signature of School Head over Printed Name)', '')];
     xlsx_send('SF1_' . $section['grade_level'] . '-' . $section['name'] . '_' . $section['school_year'] . '.xlsx', 'SF1', $rows,
-        [1 => 5, 2 => 15, 3 => 32, 4 => 6, 5 => 12, 6 => 8] + array_fill(7, 15, 16));
+        [1 => 5, 2 => 15, 3 => 32, 4 => 6, 5 => 12, 6 => 8] + array_fill(7, 15, 16), $mer);
 }
 
 page_header('SF1 · ' . section_title($section), ['print' => 'legal landscape', 'margin' => '7mm']);
