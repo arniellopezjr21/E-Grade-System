@@ -179,3 +179,38 @@ function num2(?float $n): string
 {
     return $n === null ? '' : number_format($n, 2, '.', '');
 }
+
+/** "Cruz, Ana R." (ayos sa SF7) -> "Ana R. Cruz" (ayos sa pirma). Kapag walang kuwit, ibinabalik nang buo. */
+function name_from_listing(string $n): string
+{
+    $parts = array_map('trim', explode(',', $n, 2));
+    if (count($parts) < 2 || $parts[1] === '') { return trim($n); }
+    return trim(preg_replace('/\s+/', ' ', str_replace(',', ' ', $parts[1])) . ' ' . $parts[0]);
+}
+
+/** "Ana R. Cruz" -> "Cruz, Ana R."; ang huling salita ang itinuturing na apelyido (Jr., Sr., III ay isinasama sa apelyido). */
+function name_to_listing(string $n): string
+{
+    $n = trim(preg_replace('/\s+/', ' ', $n));
+    if ($n === '' || strpos($n, ',') !== false) { return $n; }
+    $w = explode(' ', $n);
+    if (count($w) < 2) { return $n; }
+    $last = array_pop($w);
+    if (preg_match('/^(jr\.?|sr\.?|ii|iii|iv)$/i', $last) && count($w) >= 2) { $last = array_pop($w) . ' ' . $last; }
+    // Mga apelyidong may panlapi: Dela Cruz, De Leon, Del Rosario, Delos Santos, San Jose, Sta. Maria
+    while (count($w) >= 2 && preg_match('/^(de|del|dela|delos|la|los|san|santa|sta\.?|sto\.?)$/i', end($w))) { $last = array_pop($w) . ' ' . $last; }
+    return $last . ', ' . implode(' ', $w);
+}
+
+/** <datalist> ng mga mungkahing pangalan. Bawat item: ['value' => ..., 'label' => ..., 'data' => ['k' => 'v']]. */
+function name_datalist(string $id, array $items): string
+{
+    $out = '<datalist id="' . h($id) . '">';
+    foreach ($items as $it) {
+        $out .= '<option value="' . h($it['value']) . '"' . (isset($it['label']) ? ' label="' . h($it['label']) . '"' : '');
+        foreach ($it['data'] ?? [] as $k => $v) { $out .= ' data-' . h($k) . '="' . h((string)$v) . '"'; }
+        $out .= '>';
+    }
+    return $out . '</datalist>';
+}
+

@@ -123,7 +123,22 @@ if ($form !== null) {
       </div>
       <div class="row" style="margin-top:.6rem">
         <label style="flex:2 1 260px">Address<input type="text" name="address" value="<?= h($form['address']) ?>"></label>
-        <label>School Head (pangalan sa mga form)<input type="text" name="head_name" value="<?= h($form['head_name']) ?>"></label>
+        <?php
+        // Mga mungkahi: mga School Head at personnel ng paaralang ito (o lahat ng School Head kapag bagong paaralan).
+        $sug = [];
+        $headRows = $editId
+            ? q("SELECT full_name, 'School Head' AS note FROM users WHERE school_id = ? AND role = 'school_head' AND active = 1", [$editId])->fetchAll()
+            : q("SELECT u.full_name, s.name AS note FROM users u LEFT JOIN schools s ON s.id = u.school_id WHERE u.role = 'school_head' AND u.active = 1")->fetchAll();
+        foreach ($headRows as $x) { $sug[$x['full_name']] = ['value' => $x['full_name'], 'label' => (string)$x['note']]; }
+        if ($editId) {
+            foreach (q('SELECT full_name, position FROM personnel WHERE school_id = ? ORDER BY full_name', [$editId])->fetchAll() as $x) {
+                $n = name_from_listing($x['full_name']);
+                $sug[$n] = $sug[$n] ?? ['value' => $n, 'label' => $x['position']];
+            }
+        }
+        ?>
+        <label>School Head (pangalan sa mga form)<input type="text" name="head_name" list="dl-head" autocomplete="off" placeholder="Mag-type o pumili" value="<?= h($form['head_name']) ?>"></label>
+        <?= name_datalist('dl-head', array_values($sug)) ?>
       </div>
       <h2 style="margin-top:1rem">School year</h2>
       <div class="row">

@@ -37,6 +37,16 @@ if (is_post()) {
         } else {
             q('INSERT INTO users (username, password_hash, full_name, role, school_id, active) VALUES (?,?,?,?,?,?)',
                 [$form['username'], password_hash($password, PASSWORD_DEFAULT), $form['full_name'], $form['role'], $schoolId, $form['active']]);
+            // Ikabit sa Personnel profile na kapangalan sa parehong paaralan, kung meron at wala pang account.
+            $newId = (int)db()->lastInsertId();
+            if ($schoolId) {
+                foreach (q('SELECT id, full_name FROM personnel WHERE school_id = ? AND user_id IS NULL', [$schoolId])->fetchAll() as $p) {
+                    if (mb_strtolower(name_from_listing($p['full_name'])) === mb_strtolower($form['full_name'])) {
+                        q('UPDATE personnel SET user_id = ? WHERE id = ?', [$newId, $p['id']]);
+                        break;
+                    }
+                }
+            }
         }
         flash('Na-save ang user.');
         redirect('users.php');
@@ -57,17 +67,31 @@ if ($form !== null) {
     <form method="post" class="card" novalidate>
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$editId ?>">
       <div class="row">
-        <label>Buong pangalan<input type="text" name="full_name" value="<?= h($form['full_name']) ?>"><?= field_error($errors, 'full_name') ?></label>
+        <?php
+        // Mga mungkahi: mga nasa Personnel na wala pang account. Pagpili, kusang mapipili ang paaralan.
+        $sug = [];
+        foreach (q('SELECT p.full_name, p.school_id, p.position, s.name AS school_name FROM personnel p JOIN schools s ON s.id = p.school_id WHERE p.user_id IS NULL ORDER BY p.full_name')->fetchAll() as $p) {
+            $sug[] = ['value' => name_from_listing($p['full_name']), 'label' => trim($p['position'] . ' · ' . $p['school_name'], ' ·'), 'data' => ['school' => $p['school_id']]];
+        }
+        ?>
+        <label>Buong pangalan<input type="text" name="full_name" id="f-fullname" list="dl-fullname" autocomplete="off" placeholder="Mag-type o pumili mula sa Personnel" value="<?= h($form['full_name']) ?>"><?= field_error($errors, 'full_name') ?></label>
+        <?= name_datalist('dl-fullname', $sug) ?>
         <label>Username<input type="text" name="username" value="<?= h($form['username']) ?>" autocomplete="off"><?= field_error($errors, 'username') ?></label>
       </div>
       <div class="row" style="margin-top:.6rem">
         <label>Role<select name="role"><?= options($roles, $form['role']) ?></select><?= field_error($errors, 'role') ?></label>
-        <label>Paaralan<select name="school_id"><?= options($schoolOpts, $form['school_id'], true) ?></select><?= field_error($errors, 'school_id') ?></label>
+        <label>Paaralan<select name="school_id" id="f-school"><?= options($schoolOpts, $form['school_id'], true) ?></select><?= field_error($errors, 'school_id') ?></label>
         <label><?= $editId ? 'Bagong password (iwanang blangko kung hindi papalitan)' : 'Password (10+ character)' ?><input type="password" name="password" autocomplete="new-password"><?= field_error($errors, 'password') ?></label>
       </div>
       <label class="check" style="margin-top:.6rem"><input type="checkbox" name="active" value="1"<?= $form['active'] ? ' checked' : '' ?>> Aktibo (nakakapag-login)</label>
       <p style="margin-top:1rem" class="actions"><button class="btn btn-gold">I-save</button><a class="btn btn-light" href="users.php">Kanselahin</a></p>
     </form>
+    <script>
+    document.getElementById('f-fullname').addEventListener('change', function () {
+      var v = this.value, school = document.getElementById('f-school');
+      document.querySelectorAll('#dl-fullname option').forEach(function (o) { if (o.value === v && o.dataset.school) { school.value = o.dataset.school; } });
+    });
+    </script>
     <?php
 } else {
     $rows = q('SELECT u.*, s.name AS school_name FROM users u LEFT JOIN schools s ON s.id = u.school_id ORDER BY u.role, u.full_name')->fetchAll();

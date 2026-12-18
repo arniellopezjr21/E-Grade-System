@@ -91,11 +91,19 @@ if ($form !== null) {
     <form method="post" class="card" novalidate>
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$editId ?>"><input type="hidden" name="action" value="save">
       <div class="row">
-        <label style="flex:2 1 220px">Paaralan<select name="school_id"><?= options($schoolOpts, $form['school_id'], count($schoolOpts) !== 1) ?></select><?= field_error($errors, 'school_id') ?></label>
-        <label style="flex:2 1 220px">Account sa system (kung meron)<select name="user_id"><option value="0">— Walang account —</option>
+        <label style="flex:2 1 220px">Paaralan<select name="school_id" id="f-school"><?= options($schoolOpts, $form['school_id'], count($schoolOpts) !== 1) ?></select><?= field_error($errors, 'school_id') ?></label>
+        <label style="flex:2 1 220px">Account sa system (kung meron)<select name="user_id" id="f-user"><option value="0">— Walang account —</option>
           <?php foreach ($users as $x) { echo '<option value="' . (int)$x['id'] . '"' . selected($x['id'], $form['user_id']) . '>' . h($x['full_name'] . (count($schoolOpts) > 1 ? ' — ' . $schoolOpts[$x['school_id']] : '')) . '</option>'; } ?></select><?= field_error($errors, 'user_id') ?></label>
       </div>
-      <div class="row" style="margin-top:.6rem"><?= $t('full_name', 'Pangalan (Apelyido, Pangalan, M.I.)') ?><?= $t('employee_no', 'Employee No. o TIN') ?>
+      <?php
+      // Mga mungkahi: mga user na wala pang Personnel profile. Pagpili, kusang mapipili ang account at paaralan.
+      $taken = array_flip(array_map('intval', q('SELECT user_id FROM personnel WHERE user_id IS NOT NULL AND id <> ?', [$editId])->fetchAll(PDO::FETCH_COLUMN)));
+      $sug = [];
+      foreach ($users as $x) {
+          if (!isset($taken[(int)$x['id']])) { $sug[] = ['value' => name_to_listing($x['full_name']), 'label' => $schoolOpts[$x['school_id']], 'data' => ['user' => $x['id'], 'school' => $x['school_id']]]; }
+      }
+      ?>
+      <div class="row" style="margin-top:.6rem"><label>Pangalan (Apelyido, Pangalan, M.I.)<input type="text" name="full_name" id="f-fullname" list="dl-fullname" autocomplete="off" placeholder="Mag-type o pumili mula sa mga user" value="<?= h($form['full_name']) ?>"><?= field_error($errors, 'full_name') ?></label><?= name_datalist('dl-fullname', $sug) ?><?= $t('employee_no', 'Employee No. o TIN') ?>
         <label>Kasarian<select name="sex"><?= options(['F' => 'Babae', 'M' => 'Lalaki'], $form['sex']) ?></select></label>
         <label>Uri<select name="category"><?= options($cats, $form['category']) ?></select><?= field_error($errors, 'category') ?></label></div>
       <div class="row" style="margin-top:.6rem"><?= $t('position', 'Posisyon / Designation', 'hal. Teacher I') ?><?= $t('appointment', 'Nature of Appointment', 'Permanent, Contractual, Substitute') ?><?= $t('fund_source', 'Fund Source', 'National, Local School Board, PTA') ?></div>
@@ -103,6 +111,14 @@ if ($form !== null) {
       <div class="row" style="margin-top:.6rem"><?= $t('ancillary', 'Iba pang tungkulin (ancillary)', 'hal. Guidance Coordinator') ?><?= $t('remarks', 'Remarks', 'hal. On leave, detailed sa...') ?></div>
       <p style="margin-top:1rem"><button class="btn btn-gold">I-save</button></p>
     </form>
+    <script>
+    document.getElementById('f-fullname').addEventListener('change', function () {
+      var v = this.value;
+      document.querySelectorAll('#dl-fullname option').forEach(function (o) {
+        if (o.value === v && o.dataset.user) { document.getElementById('f-school').value = o.dataset.school; document.getElementById('f-user').value = o.dataset.user; }
+      });
+    });
+    </script>
     <?php if ($editId):
         $loads = q('SELECT * FROM personnel_loads WHERE personnel_id = ? ORDER BY time_from', [$editId])->fetchAll(); ?>
       <div class="card"><h2>Mga subject at daily program</h2>
