@@ -44,6 +44,13 @@ Sundin nang sunod-sunod. Walang mabuburang datos.
 
 Kung may error sa hakbang 3, i-import ang backup sa phpMyAdmin at ibalik ang lumang files.
 
+## Kusang pag-update mula sa GitHub (Hostinger Git)
+
+Kapag nakakabit ang folder ng app sa GitHub repo (hPanel → Advanced → Git, naka-on ang auto-deployment), kusang lalabas sa site ang bawat pagbabagong na-push sa branch. Hindi na kailangang mag-upload ng zip.
+
+- Wala sa GitHub ang `config.php`. Para hindi ito mawala kapag pinalitan ng deploy ang folder, maglagay ng kopya nito na pinangalanang **`egrade-config.php`** sa labas ng `public_html` (hal. sa home folder ng hosting account). Hahanapin ito ng system kapag walang `config.php` sa folder ng app.
+- Kapag may bagong migration, buksan pa rin ang `migrate.php` bilang SuperAdmin pagkatapos ng deploy.
+
 ## Paano gamitin ang School Forms
 
 1. **SuperAdmin o School Head:** gumawa ng section sa **Mga Section** at pumili ng adviser.

@@ -61,7 +61,7 @@ function page_header(string $title, array $opts = []): void
 
 function page_footer(): void
 {
-    echo '</main><footer class="foot no-print">' . h(APP_NAME) . '</footer>';
+    echo '</main><footer class="foot no-print">' . h(APP_NAME) . ' · v' . h(APP_VERSION) . '</footer>';
     echo '<script src="assets/app.js?v=3"></script></body></html>';
 }
 

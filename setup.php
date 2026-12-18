@@ -10,7 +10,8 @@ session_start();
 require __DIR__ . '/inc/helpers.php';
 require __DIR__ . '/inc/migrate_lib.php';
 
-$configFile = getenv('EGRADE_CONFIG') ?: __DIR__ . '/config.php';
+require_once __DIR__ . '/inc/config_path.php';
+$configFile = egrade_config_path(__DIR__);
 $errors = [];
 $done = false;
 
