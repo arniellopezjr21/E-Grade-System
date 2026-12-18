@@ -790,5 +790,19 @@ foreach (['schools.php', 'consolidator.php'] as $pg) {
     check("Banner sa $pg", $AD->status === 200 && has_php_error($body) === null && strpos($body, 'class="hero') !== false);
 }
 
+// Dashboard: stat cards kada role, "Kulang pa", at kabuuan kada paaralan
+$body = $A1->get('index.php'); $tx = text_of($body);
+check('Dashboard (adviser): learners, sections, kulang ang iskor, attendance at listahan ng Kulang pa', has_php_error($body) === null && strpos($tx, 'Mga learner') !== false
+    && strpos($tx, 'Mga section') !== false && strpos($tx, 'Klaseng kulang ang iskor') !== false && strpos($tx, 'Attendance') !== false && strpos($body, 'id="kulang"') !== false && strpos($body, 'id="perschool"') === false, substr($tx, 0, 400));
+check('Dashboard (adviser): walang link sa klase ng iba', preg_match_all('/class\.php\?id=(\d+)/', $body, $mm) >= 0
+    && !array_diff(array_unique($mm[1]), $pdo->query("SELECT id FROM classes WHERE teacher_id = (SELECT id FROM users WHERE username = 'adviser1')")->fetchAll(PDO::FETCH_COLUMN)));
+$body = $c['head_a']->get('index.php');
+check('Dashboard (School Head): may kabuuan kada paaralan, sariling paaralan lang', has_php_error($body) === null && strpos($body, 'id="perschool"') !== false && strpos($body, 'Sample College') === false
+    && strpos($body, 'class.php?id=') === false);
+$body = $AD->get('index.php');
+check('Dashboard (SuperAdmin): lahat ng paaralan', has_php_error($body) === null && strpos($body, 'id="perschool"') !== false && strpos($body, 'Paaralang Sampaguita') !== false);
+$body = $c['college1']->get('index.php');
+check('Dashboard (College): walang section o attendance, may Kulang pa', has_php_error($body) === null && strpos(text_of($body), 'Mga section') === false && strpos($body, 'id="kulang"') !== false);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

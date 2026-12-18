@@ -150,6 +150,15 @@ main.wide { max-width: 1500px; }
 .crumbs a:hover { color: var(--link); text-decoration: underline; }
 .crumbs [aria-current] { color: var(--head); font-weight: 700; }
 
+/* Listahan ng "Kulang pa" */
+.todo { list-style: none; margin: 0; padding: 0; }
+.todo li { display: flex; align-items: center; gap: .7rem; padding: .6rem 0; border-top: 1px solid var(--line-2); }
+.todo li:first-child { border-top: 0; }
+.todo li > div { flex: 1; min-width: 0; }
+.todo li strong { display: block; color: var(--head); }
+.todo li span:not(.badge) { color: var(--muted); font-size: .85rem; }
+@media (max-width: 640px) { .todo li { flex-wrap: wrap; } .todo li > div { flex: 1 1 60%; } }
+
 /* Progress bar */
 .progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; min-width: 80px; }
 .progress i { display: block; height: 100%; border-radius: 999px; background: #f59e0b; }
