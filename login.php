@@ -1,7 +1,16 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
 
-if (current_user()) {
+if ($me = current_user()) {
+    if (!is_admin($me) && upgrade_pending()) {
+        // Habang may nakabinbing upgrade, hindi makakapasok ang hindi SuperAdmin; bigyan ng paraan para makapag-logout sa halip na paikutin sa index.php
+        page_header('Mag-login');
+        echo '<div class="card" style="max-width:460px;margin:2rem auto;text-align:center"><h2>Ina-update ang system</h2>'
+            . '<p>Naka-login ka bilang ' . h($me['full_name']) . '. Mag-logout para makapag-login ang SuperAdmin.</p>'
+            . '<div style="display:flex;justify-content:center">' . logout_form() . '</div></div>';
+        page_footer();
+        exit;
+    }
     redirect('index.php');
 }
 $error = '';

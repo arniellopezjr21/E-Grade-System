@@ -9,7 +9,7 @@ date_default_timezone_set('Asia/Manila');
 mb_internal_encoding('UTF-8');
 define('APP_ROOT', dirname(__DIR__));
 define('APP_NAME', 'Multi-School E-Grade System');
-define('APP_VERSION', '1.14');
+define('APP_VERSION', '1.14.1');
 
 require_once __DIR__ . '/config_path.php';
 $configFile = egrade_config_path(APP_ROOT);
@@ -75,26 +75,39 @@ require __DIR__ . '/layout.php';
  * Kapag may bagong migration na hindi pa napapatakbo (hal. katatapos lang mag-deploy), huwag hayaang mag-error ang mga page:
  * ang SuperAdmin ay dinadala sa migrate.php; ang iba ay sinasabihang maghintay. Ang SuperAdmin pa rin ang nagpapatakbo ng upgrade.
  */
-if (PHP_SAPI !== 'cli' && !in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['migrate.php', 'login.php', 'logout.php', 'setup.php'], true)) {
-    $pendingUpgrade = false;
+/** True kapag may migration file na hindi pa napapatakbo. False kapag wala pang talaan ng migration (dating daloy: setup.php / migrate.php). */
+function upgrade_pending(): bool
+{
     try {
         $nFiles = count(glob(APP_ROOT . '/install/migrations/*.sql') ?: []);
-        $pendingUpgrade = $nFiles > (int)db()->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
+        return $nFiles > (int)db()->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
     } catch (Throwable $e) {
-        $pendingUpgrade = false;   // walang talaan ng migration: hayaan ang dating daloy (setup.php / migrate.php)
+        return false;
     }
-    if ($pendingUpgrade) {
-        $me = current_user();
-        if ($me && is_admin($me)) {
-            flash('May bagong upgrade ng database. Pindutin ang button sa ibaba para matapos ang update.', 'err');
-            redirect('migrate.php');
-        }
-        http_response_code(503);
-        header('Retry-After: 300');
-        exit('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ina-update ang system</title>'
-            . '<body style="font-family:system-ui,sans-serif;background:#f8fafc;color:#1d293d;display:grid;place-items:center;min-height:100vh;margin:0">'
-            . '<div style="max-width:440px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;text-align:center">'
-            . '<h1 style="font-size:20px;color:#0f172b">Ina-update ang system</h1><p>May bagong bersyon na inilalagay. Ligtas ang lahat ng datos. Subukan muli pagkalipas ng ilang minuto.</p>'
-            . '<p style="color:#62748e;font-size:14px">Para sa SuperAdmin: <a href="login.php">mag-login</a> at pindutin ang "I-upgrade ang Database".</p></div>');
+}
+
+/** Logout button (POST + CSRF) na walang kailangang stylesheet; gamit ng maintenance page at ng login.php. */
+function logout_form(string $label = 'Mag-logout'): string
+{
+    return '<form method="post" action="logout.php" style="margin:0">' . csrf_field()
+        . '<button style="font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:10px;background:#1e3a8a;color:#fff;cursor:pointer">' . h($label) . '</button></form>';
+}
+
+if (PHP_SAPI !== 'cli' && !in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['migrate.php', 'login.php', 'logout.php', 'setup.php'], true) && upgrade_pending()) {
+    $me = current_user();
+    if ($me && is_admin($me)) {
+        flash('May bagong upgrade ng database. Pindutin ang button sa ibaba para matapos ang update.', 'err');
+        redirect('migrate.php');
     }
+    http_response_code(503);
+    header('Retry-After: 300');
+    exit('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ina-update ang system</title>'
+        . '<body style="font-family:system-ui,sans-serif;background:#f8fafc;color:#1d293d;display:grid;place-items:center;min-height:100vh;margin:0">'
+        . '<div style="max-width:440px;margin:16px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;text-align:center">'
+        . '<h1 style="font-size:20px;color:#0f172b">Ina-update ang system</h1><p>May bagong bersyon na inilalagay. Ligtas ang lahat ng datos. Subukan muli pagkalipas ng ilang minuto.</p>'
+        . ($me
+            ? '<p style="color:#62748e;font-size:14px">Naka-login ka bilang ' . h($me['full_name']) . '. Para sa SuperAdmin: mag-logout muna rito, tapos mag-login at pindutin ang "I-upgrade ang Database".</p>'
+                . '<div style="display:flex;justify-content:center">' . logout_form() . '</div>'
+            : '<p style="color:#62748e;font-size:14px">Para sa SuperAdmin: <a href="login.php">mag-login</a> at pindutin ang "I-upgrade ang Database".</p>')
+        . '</div>');
 }

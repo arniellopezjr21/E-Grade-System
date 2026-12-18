@@ -727,5 +727,35 @@ check('NLS: na-save ang status', $pdo->query("SELECT status FROM enrolments WHER
 $body = $A1->get("sf2.php?section=$g7&month=2026-07");
 check('NLS: bukas pa rin ang SF2 at may tatak na NLS', $A1->status === 200 && has_php_error($body) === null && strpos(text_of($body), 'NLS') !== false);
 
+// Nakabinbing upgrade: ang naka-login na hindi SuperAdmin ay hindi dapat makulong (may logout sa maintenance page at sa login.php)
+$migRows = $pdo->query('SELECT * FROM migrations')->fetchAll(PDO::FETCH_ASSOC);
+$lastMig = end($migRows);
+$migKey = array_key_first($lastMig);
+$T = new Client($base);
+$T->login('teacher3', $ids['password']);
+$pdo->prepare("DELETE FROM migrations WHERE `$migKey` = ?")->execute([$lastMig[$migKey]]);
+try {
+    $body = $T->get('index.php');
+    check('Upgrade: maintenance page (503) na may logout form at CSRF', $T->status === 503 && strpos($body, 'Ina-update ang system') !== false
+        && strpos($body, 'action="logout.php"') !== false && preg_match('/name="csrf" value="[a-f0-9]+"/', $body) === 1);
+    $body = $T->get('login.php');
+    check('Upgrade: login.php ay hindi na nagre-redirect sa naka-login na hindi admin', $T->status === 200
+        && strpos(text_of($body), 'Naka-login ka bilang') !== false && strpos(text_of($body), 'Mag-logout para makapag-login ang SuperAdmin.') !== false && strpos($body, 'action="logout.php"') !== false);
+    preg_match('/name="csrf" value="([a-f0-9]+)"/', $T->get('index.php'), $m);
+    $T->request('logout.php', ['csrf' => $m[1] ?? '']);
+    $body = $T->get('login.php');
+    check('Upgrade: gumana ang logout mula sa maintenance page; lumabas ang login form', $T->status === 200 && strpos($body, 'name="password"') !== false);
+    $T->login('admin', $ids['password']);
+    $T->get('index.php');
+    check('Upgrade: ang SuperAdmin ay dinadala sa migrate.php', $T->status === 302);
+    $T->get('login.php');
+    check('Upgrade: ang naka-login na SuperAdmin sa login.php ay nire-redirect pa rin', $T->status === 302);
+} finally {
+    $cols = array_keys($lastMig);
+    $pdo->prepare('INSERT INTO migrations (`' . implode('`,`', $cols) . '`) VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($lastMig));
+}
+$c['teacher3']->get('login.php');
+check('Walang nakabinbing upgrade: dating asal ng login.php (redirect sa index)', $c['teacher3']->status === 302);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);
