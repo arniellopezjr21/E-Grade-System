@@ -2,6 +2,9 @@
 /** Mga Paaralan (SuperAdmin): datos ng paaralan, patakaran sa marka, at petsa ng school year. */
 require __DIR__ . '/inc/bootstrap.php';
 require_admin();
+require_once __DIR__ . '/inc/branding.php';
+$hasLogos = true;
+try { q('SELECT 1 FROM school_logos LIMIT 1'); } catch (Throwable $e) { $hasLogos = false; }
 
 $errors = [];
 $editId = (int)($_GET['edit'] ?? 0);
@@ -33,6 +36,11 @@ if (is_post()) {
     if ($form['start_date'] !== '' && !$start) { $errors['start_date'] = 'Hindi wastong petsa.'; }
     if ($form['end_date'] !== '' && !$end) { $errors['end_date'] = 'Hindi wastong petsa.'; }
     if ($start && $end && $end <= $start) { $errors['end_date'] = 'Dapat mas huli ito sa simula ng klase.'; }
+    $logo = null;
+    if ($hasLogos && isset($_FILES['logo']) && ($_FILES['logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $logo = read_logo_upload($_FILES['logo']);
+        if (is_string($logo)) { $errors['logo'] = $logo; }
+    }
     if (!$errors) {
         $settings = json_encode(['weights' => ['ww' => (float)$form['ww'], 'pt' => (float)$form['pt'], 'ex' => (float)$form['ex']],
             'transmute' => (bool)$form['transmute'], 'passing' => (int)$form['passing']]);
@@ -47,6 +55,11 @@ if (is_post()) {
         if ($start && $form['level'] === 'k12') {
             q('INSERT INTO school_years (school_id, school_year, start_date, end_date) VALUES (?,?,?,?)
                ON DUPLICATE KEY UPDATE start_date = VALUES(start_date), end_date = VALUES(end_date)', [$editId, $form['current_sy'], $start, $end]);
+        }
+        if ($hasLogos && is_array($logo)) {
+            q('INSERT INTO school_logos (school_id, mime, data, updated_at) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE mime = VALUES(mime), data = VALUES(data), updated_at = NOW()', [$editId, $logo[0], $logo[1]]);
+        } elseif ($hasLogos && isset($_POST['remove_logo'])) {
+            q('DELETE FROM school_logos WHERE school_id = ?', [$editId]);
         }
         flash('Na-save ang paaralan.');
         redirect('schools.php');
@@ -77,7 +90,7 @@ page_header('Mga Paaralan');
 if ($form !== null) {
     echo '<h1>' . ($editId ? 'I-edit ang Paaralan' : 'Magdagdag ng Paaralan') . '</h1>';
     ?>
-    <form method="post" class="card" novalidate>
+    <form method="post" class="card" novalidate enctype="multipart/form-data">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$editId ?>">
       <div class="row">
         <label style="flex:3 1 260px">Pangalan ng paaralan<input type="text" name="name" value="<?= h($form['name']) ?>"><?= field_error($errors, 'name') ?></label>
@@ -146,6 +159,14 @@ if ($form !== null) {
       <div class="row" style="margin-top:.6rem">
         <label>Contact (telepono o email ng paaralan)<input type="text" name="contact" maxlength="120" value="<?= h($form['contact'] ?? '') ?>"></label>
         <label style="flex:2 1 260px">Motto<input type="text" name="motto" maxlength="200" value="<?= h($form['motto'] ?? '') ?>"></label>
+      </div>
+      <div class="row" style="margin-top:.6rem;align-items:center">
+        <?php if ($hasLogos): $curLogo = $editId ? school_logo_img($editId, 'Kasalukuyang logo') : ''; ?>
+        <?php if ($curLogo !== ''): ?><div class="fit"><?= $curLogo ?></div><?php endif; ?>
+        <label style="flex:2 1 260px">Logo ng paaralan (PNG o JPG, hanggang 300 KB)<input type="file" name="logo" accept="image/png,image/jpeg"><?= field_error($errors, 'logo') ?>
+          <span class="muted small" style="font-weight:400">Lalabas sa login page at sa header ng mga ulat (Grading Sheet, Summary, Consolidator, Learner's Record).</span></label>
+        <?php if ($curLogo !== ''): ?><label class="check fit"><input type="checkbox" name="remove_logo" value="1"> Alisin ang logo</label><?php endif; ?>
+        <?php endif; ?>
       </div>
       <h2 style="margin-top:1rem">School year</h2>
       <div class="row">

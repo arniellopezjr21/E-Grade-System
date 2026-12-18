@@ -67,6 +67,16 @@ Paaralan → Section → Learners + Subjects → Class Record kada subject kada 
 
 PS = kabuuang iskor ÷ kabuuang HPS × 100 · WS = PS × bigat · Initial Grade = kabuuan ng WS · Transmuted Grade = talahanayan ng DepEd (`transmute()`). MAPEH = average ng mga bahagi (`average_grade()`). Ranggo: `rank_grades()` (magkapareho ang ranggo ng magkatabla). Ang bigat ng subject (`classes.weights`) ang ginagamit kung mayroon; kung wala, ang default ng paaralan. Ang manual na marka ay nasa `grade_overrides` at ginagamit din ng School Forms.
 
+### Itsura at gamit (v1.15)
+
+- **Design system** (`assets/style.css`): mga kulay at kanto bilang CSS variable; madilim na tema (sumusunod sa device, o sa toggle na naka-save sa `localStorage`).
+- **Mga component** (`inc/views/components.php`): `page_hero()`, `stat_card()`, `empty_state()`, `breadcrumb()`, `status_badge()`, `progress_bar()`.
+- **Paghahanap** (`search.php`): learner, section at klase na hawak lang ng user (parehong access check sa server).
+- **Class Record**: autosave kada cell (JSON, may CSRF; 423 kapag naka-lock), progress bar kada term, nakadikit na header at pangalan.
+- **PWA**: `manifest.json`, mga icon, at `sw.js` na **static na file lang** ang ini-cache; hindi kailanman ang mga page.
+- **Logo ng paaralan**: ina-upload ng SuperAdmin sa Mga Paaralan (PNG/JPG, hanggang 300 KB); lumalabas sa login (`login.php?s=SCHOOL_ID`) at sa header ng Grading Sheet, Summary, Consolidator, Learner's Record at Reading Profile. Hindi ginalaw ang opisyal na layout ng SF1-SF10.
+- **Ano ang bago** (`whatsnew.php`): galing sa `inc/changelog.php`; lumalabas nang isang beses kada bersyon sa bawat device.
+
 ### Mga Patakaran sa Grading (`rules.php`, SuperAdmin lang)
 
 Lahat ng threshold ay nasa iisang settings table na `grading_rules` at binabago sa **Mga Patakaran** sa menu: passing grade, descriptor ng marka, bilang ng bagsak para sa remedial at mga label ng Action Taken, honors (at pinakamababang marka kada subject), paraan sa tabla ng ranggo (1,1,3 o 1,1,2), ilang magkakasunod na absent ang ifa-flag sa SF2, MPS passing %, at mga antas ng Phil-IRI. Ang default ay DepEd Order No. 8, s. 2015 (descriptor at promotion) at No. 36, s. 2016 (honors). May "Ibalik sa default". Ang Class Record, Consolidator at lahat ng School Form ay kumukuha rito, kaya iisa ang resulta.
@@ -89,6 +99,7 @@ Mga test na kinuwenta nang mano-mano: `php tests/grading_test.php` (walang datab
 | `005_data_safety.sql` | mga table na `recycle_bin` at `backups` |
 | `006_learner_records.sql` | mga table na `behavior_logs` at `reading_records` |
 | `007_grading_rules.sql` | table na `grading_rules`; dagdag na status ng enrolment na `nls` (No Longer in School) |
+| `008_school_logos.sql` | table na `school_logos` (logo ng paaralan); bagong table lang, walang binabagong datos |
 
 Walang binubura ang alinman sa mga ito.
 

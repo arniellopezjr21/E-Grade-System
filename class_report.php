@@ -45,6 +45,7 @@ if ($type === 'sheet') {
     $by = ['ww' => [], 'pt' => [], 'ex' => []];
     foreach ($items as $it) { $by[$it['component']][] = $it; }
     $names = ['ww' => 'WRITTEN WORK', 'pt' => 'PERFORMANCE TASK', 'ex' => $isK12 ? 'TERM ASSESSMENT' : 'EXAM'];
+    print_letterhead((int)$class['school_id'], $class['school_name'], 'Class Record · SY ' . $class['school_year']);
     sf_title_block('GRADING SHEET', $set['terms'][$term] . ' · ' . weights_label($set), $pairs);
     echo '<table class="sf"><thead><tr><th rowspan="2" style="width:6mm">#</th><th rowspan="2" style="min-width:42mm">LEARNER\'S NAME</th>';
     foreach ($by as $c => $list) { echo '<th colspan="' . (count($list) + 3) . '">' . h($names[$c]) . ' (' . h($trim(number_format($set['weights'][$c], 2))) . '%)</th>'; }
@@ -92,6 +93,7 @@ if ($type === 'sheet') {
     $rank = rank_grades($finals, $tie);
     $rankSex = rank_within($finals, array_column($rec['learners'], 'sex', 'id'), $tie);
     $show = function (?int $g) use ($letters): string { if ($g === null) { return ''; } return $letters ? descriptor_for($g, grading_rules())[1] : (string)$g; };
+    print_letterhead((int)$class['school_id'], $class['school_name'], 'Class Record · SY ' . $class['school_year']);
     sf_title_block('SUMMARY OF GRADES PER TERM WITH RANKING', weights_label($set) . ($letters ? ' · letter grades' : ''), $pairs);
     echo '<table class="sf"><thead><tr><th style="width:8mm">#</th><th>LEARNER\'S NAME</th>';
     foreach ($set['terms'] as $label) { echo '<th style="width:24mm">' . h($label) . '</th>'; }

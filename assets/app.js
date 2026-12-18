@@ -76,6 +76,16 @@ document.addEventListener('click', function (e) {
   try { localStorage.setItem('egrade-theme', next); } catch (err) {}
 });
 
+// "Ano ang bago": isang beses lang kada bersyon sa device na ito
+(function () {
+  var box = document.getElementById('whatsnew'); if (!box) { return; }
+  var v = box.getAttribute('data-version'), seen = null;
+  try { seen = localStorage.getItem('egrade-seen'); } catch (e) {}
+  if (seen === v) { return; }
+  box.hidden = false;
+  try { localStorage.setItem('egrade-seen', v); } catch (e) {}
+  box.addEventListener('click', function (e) { if (e.target.closest('[data-whatsnew-close], a')) { box.hidden = true; } });
+})();
 // PWA: mga static na file lang ang ini-cache ng service worker (tingnan ang sw.js); hindi kasama ang mga page.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });

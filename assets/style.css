@@ -257,6 +257,24 @@ th.sticky-col { background: var(--tint); }
 .att th.day { text-align: center; padding: .2rem; font-size: .75rem; }
 .att th.day button { font: inherit; font-size: .72rem; border: 1px solid var(--bd); background: var(--card); border-radius: 5px; padding: .1rem .25rem; cursor: pointer; }
 
+/* Logo at letterhead ng paaralan */
+.school-logo { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
+.school-logo.big { width: 96px; height: 96px; border-radius: 16px; box-shadow: var(--shadow); }
+.letterhead { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-bottom: 2mm; text-align: center; }
+.letterhead .school-logo { width: 16mm; height: 16mm; border-radius: 0; }
+.letterhead strong { display: block; font-size: 12pt; text-transform: uppercase; }
+.letterhead span { font-size: 8pt; }
+/* "Ano ang bago" */
+.whatsnew { position: fixed; left: 16px; bottom: 16px; z-index: 25; max-width: min(420px, calc(100vw - 96px)); background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(15,23,43,.2); }
+.whatsnew > div:first-child { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: .6rem; }
+.whatsnew .ic { width: 20px; height: 20px; color: var(--primary); margin-top: 2px; }
+.whatsnew strong { display: block; color: var(--head); }
+.whatsnew span { font-size: .85rem; color: var(--muted); }
+.changelog h2 { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.changelog ul { margin: 0; padding-left: 1.1rem; }
+.changelog li { margin: .25rem 0; }
+.foot a { color: var(--muted); }
+
 /* Login */
 .login-brand { text-align: center; margin: 1.5rem 0 1rem; }
 .login-brand .brand-mark { display: inline-block; font-size: 1.4rem; font-weight: 900; padding: .4rem .75rem; border-radius: 12px; background: var(--blue); color: #fff; }

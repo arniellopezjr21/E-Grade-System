@@ -28,6 +28,9 @@ if (is_post()) {
         if ($u && (int)$u['active'] === 1 && password_verify($password, $u['password_hash'])) {
             session_regenerate_id(true);
             $_SESSION = ['uid' => (int)$u['id']];
+            // Tandaan ang paaralan sa device na ito para lumabas ang pangalan at logo nito sa login page (ID lang ng paaralan, walang ibang datos)
+            $sid = (int)q('SELECT school_id FROM users WHERE id = ?', [(int)$u['id']])->fetchColumn();
+            if ($sid) { setcookie('egrade_school', (string)$sid, ['expires' => time() + 31536000, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]); }
             redirect('index.php');
         }
         $fails[] = time();
@@ -37,7 +40,10 @@ if (is_post()) {
 }
 page_header('Mag-login');
 ?>
-<div class="login-brand"><span class="brand-mark">EG</span><div><?= h(APP_NAME) ?></div><small>Class records at DepEd School Forms (SF1–SF10)</small></div>
+<?php $ls = login_school(); $lsLogo = $ls ? school_logo_img((int)$ls['id'], 'Logo ng ' . $ls['name'], 'school-logo big') : ''; ?>
+<div class="login-brand"><?= $lsLogo !== '' ? $lsLogo : '<span class="brand-mark">EG</span>' ?>
+  <div><?= h($ls ? $ls['name'] : APP_NAME) ?></div>
+  <small><?= $ls ? h(APP_NAME) . ($ls['motto'] !== '' ? ' · ' . h($ls['motto']) : '') : 'Class records at DepEd School Forms (SF1–SF10)' ?></small></div>
 <div class="card" style="max-width:420px;margin:0 auto 2rem">
   <h1>Mag-login</h1>
   <?php if ($error !== ''): ?><div class="flash flash-err"><?= h($error) ?></div><?php endif; ?>

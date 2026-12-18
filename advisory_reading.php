@@ -62,6 +62,7 @@ if (!$learners) {
     exit;
 }
 echo '<form method="post"><div class="sheet entry">' . csrf_field() . '<input type="hidden" name="section" value="' . $sid . '"><input type="hidden" name="lang" value="' . h($lang) . '">';
+print_letterhead((int)$section['school_id'], $section['school_name'], 'SY ' . $section['school_year']);
 sf_title_block('READING PROFILE (Phil-IRI) – ' . strtoupper($langs[$lang]), 'Pre-test and Post-test reading levels', sf_header_pairs($section, $section));
 echo '<div class="sfgrid"><table class="sf"><thead><tr><th rowspan="2" style="width:8mm">#</th><th rowspan="2">LEARNER\'S NAME</th>';
 foreach ($periods as $label) { echo '<th colspan="3">' . strtoupper($label) . '</th>'; }

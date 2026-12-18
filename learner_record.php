@@ -26,6 +26,7 @@ echo '<div class="print-bar no-print"><a class="btn btn-light" href="advisory_st
     . '<a class="btn btn-light" href="sf9.php?section=' . $sid . '&student=' . $stId . '">SF9</a><a class="btn btn-light" href="sf10.php?section=' . $sid . '&student=' . $stId . '">SF10</a>'
     . '<a class="btn btn-light" href="advisory_behavior.php?section=' . $sid . '&student=' . $stId . '">Magdagdag ng tala</a></div>';
 echo '<div class="sheet a4l">';
+print_letterhead((int)$section['school_id'], $section['school_name'], 'SY ' . $section['school_year']);
 sf_title_block("LEARNER'S RECORD", section_title($section) . ' · SY ' . $section['school_year'], ['Name' => person_name($l), 'LRN' => $l['lrn'], 'Sex' => $l['sex'], 'Birth Date' => fmt_date($l['birthdate']),
     'School' => $section['school_name'], 'Adviser' => $section['adviser_name'] ?? '', 'Status' => enrol_remark($l) ?: 'Enrolled']);
 echo '<div class="cols"><div style="flex:3">';

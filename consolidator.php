@@ -60,6 +60,7 @@ if ($detailId) {
     /* ---- Isang section: General Average at kalagayan ng bawat learner ---- */
     $sec = $secById[$detailId];
     $g = $grades[$detailId];
+    print_letterhead($schoolId, $school['name'], 'SY ' . $sy);
     sf_title_block('GENERAL AVERAGE AND STATUS OF LEARNERS', section_title($sec) . ' · Adviser: ' . ($sec['adviser_name'] ?? ''), $pairs);
     $gas = [];
     foreach ($g['learners'] as $id => $l) { $gas[$id] = enrol_exited($l) ? null : $g['students'][$id]['ga']; }
@@ -84,6 +85,7 @@ if ($detailId) {
     sf_signature([['Prepared by:', $sec['adviser_name'] ?? '', 'Class Adviser'], ['Approved by:', $school['head_name'], 'School Head']]);
 } else {
     /* ---- A. Bawat subject ng bawat section ---- */
+    print_letterhead($schoolId, $school['name'], 'SY ' . $sy);
     sf_title_block('CONSOLIDATED REPORT ON LEARNING OUTCOMES', $colLabel . ' · per learning area and section', $pairs);
     $classes = q('SELECT c.*, t.full_name AS teacher_name, s.name AS school_name, s.level AS school_level, s.settings AS school_settings
                   FROM classes c JOIN users t ON t.id = c.teacher_id JOIN schools s ON s.id = c.school_id

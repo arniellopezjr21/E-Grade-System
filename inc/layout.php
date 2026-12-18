@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/views/components.php';
+require_once __DIR__ . '/branding.php';
 
 /** Maliit na outline icon (sariling guhit, 24x24). */
 function icon(string $name): string
@@ -152,7 +153,16 @@ function page_header(string $title, array $opts = []): void
 
 function page_footer(): void
 {
-    echo '</main><footer class="foot no-print">' . h(APP_NAME) . ' · v' . h(APP_VERSION) . '</footer>';
+    $in = current_user();
+    echo '</main><footer class="foot no-print">' . h(APP_NAME) . ' · v' . h(APP_VERSION) . ($in ? ' · <a href="whatsnew.php">Ano ang bago</a>' : '') . '</footer>';
+    // "Ano ang bago": ipinapakita nang isang beses kada bersyon sa device na ito (tinatandaan ng app.js sa localStorage)
+    if ($in && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'whatsnew.php') {
+        $log = require __DIR__ . '/changelog.php';
+        if (isset($log[APP_VERSION])) {
+            echo '<aside id="whatsnew" class="whatsnew no-print" data-version="' . h(APP_VERSION) . '" hidden role="status"><div>' . icon('star') . '<div><strong>Ano ang bago sa v' . h(APP_VERSION) . '</strong><span>' . h($log[APP_VERSION]['items'][0]) . '</span></div></div>'
+                . '<div class="actions"><a class="btn btn-sm" href="whatsnew.php">Tingnan lahat</a><button type="button" class="btn btn-light btn-sm" data-whatsnew-close>Isara</button></div></aside>';
+        }
+    }
     if (current_user() && is_file(dirname(__DIR__) . '/help.php')) {
         echo '<a class="help-fab no-print" href="help.php" title="Tulong" aria-label="Tulong">' . icon('help') . '</a>';
     }

@@ -859,5 +859,38 @@ check('Layout: manifest, theme-color, favicon at naka-grupong drawer', strpos($b
 $body = $c['college1']->get('index.php');
 check('Layout: walang grupong SCHOOL FORMS para sa College', strpos($body, '<h4>SCHOOL FORMS</h4>') === false && strpos($body, '<h4>PANGUNAHIN</h4>') !== false);
 
+// Logo ng paaralan, login page, "Ano ang bago"
+$schoolA = $pdo->query("SELECT * FROM schools WHERE id = $A")->fetch(PDO::FETCH_ASSOC);
+$sf = json_decode((string)$schoolA['settings'], true) ?: [];
+$schoolForm = ['id' => $A, 'name' => $schoolA['name'], 'school_code' => $schoolA['school_code'], 'level' => $schoolA['level'], 'region' => $schoolA['region'], 'division' => $schoolA['division'], 'district' => $schoolA['district'],
+    'address' => $schoolA['address'], 'contact' => $schoolA['contact'], 'motto' => 'Sample motto', 'head_name' => $schoolA['head_name'], 'current_sy' => $schoolA['current_sy'],
+    'ww' => $sf['weights']['ww'] ?? 40, 'pt' => $sf['weights']['pt'] ?? 40, 'ex' => $sf['weights']['ex'] ?? 20, 'passing' => $sf['passing'] ?? 75, 'transmute' => 1, 'start_date' => '', 'end_date' => ''];
+$png = dirname(__DIR__) . '/assets/icons/favicon-32.png';
+$notImg = tempnam(sys_get_temp_dir(), 'bad'); file_put_contents($notImg, '<?php echo 1; ?>');
+$body = $AD->upload('schools.php', $schoolForm, 'logo', $notImg, 'logo.png');
+check('Logo: hindi larawan = tinanggihan', strpos($body, 'PNG o JPG lang') !== false && $cnt("SELECT COUNT(*) FROM school_logos WHERE school_id = $A") === 0);
+$A1->upload('schools.php', $schoolForm, 'logo', $png, 'logo.png');
+check('Logo: SuperAdmin lang ang puwedeng mag-upload', $A1->status === 403 && $cnt("SELECT COUNT(*) FROM school_logos WHERE school_id = $A") === 0);
+$AD->upload('schools.php', $schoolForm, 'logo', $png, 'logo.png');
+check('Logo: na-save ang PNG', $cnt("SELECT COUNT(*) FROM school_logos WHERE school_id = $A AND mime = 'image/png'") === 1);
+$img = $anon->get("logo.php?school=$A");
+check('Logo: naibibigay bilang larawan kahit hindi naka-login (para sa login page)', $anon->status === 200 && strpos($anon->type, 'image/png') === 0 && $img === file_get_contents($png));
+$anon->get('logo.php?school=999999');
+check('Logo: 404 kapag wala', $anon->status === 404);
+$body = $anon->get('login.php?s=' . urlencode($schoolA['school_code']));
+check('Login: pangalan at logo ng paaralan', $anon->status === 200 && strpos($body, htmlspecialchars($schoolA['name'])) !== false && strpos($body, "logo.php?school=$A") !== false && strpos($body, 'name="password"') !== false);
+$body = $A1->get("class_report.php?id=$myClass&type=summary");
+check('Ulat: may letterhead na may logo at pangalan ng paaralan', has_php_error($body) === null && strpos($body, 'class="letterhead"') !== false && strpos($body, "logo.php?school=$A") !== false);
+$body = $A1->get("sf5.php?section=$g7");
+check('SF5: hindi ginalaw ang opisyal na layout (walang letterhead)', strpos($body, 'class="letterhead"') === false);
+$AD->post('schools.php', $schoolForm + ['remove_logo' => 1]);
+check('Logo: naaalis', $cnt("SELECT COUNT(*) FROM school_logos WHERE school_id = $A") === 0);
+$body = $A1->get('whatsnew.php');
+check('Ano ang bago: may listahan at kasalukuyang bersyon', $A1->status === 200 && has_php_error($body) === null && strpos($body, 'v' . trim((string)shell_exec("grep -o \"APP_VERSION', '[0-9.]*\" " . escapeshellarg(dirname(__DIR__) . '/inc/bootstrap.php') . " | grep -o '[0-9.]*$'"))) !== false && strpos($body, 'Kasalukuyan') !== false);
+$body = $A1->get('index.php');
+check('Ano ang bago: may paalala sa ibang page at link sa footer', strpos($body, 'id="whatsnew"') !== false && strpos($body, 'href="whatsnew.php"') !== false);
+$anonW = new Client($base); $anonW->get('whatsnew.php');
+check('Ano ang bago: kailangang naka-login', $anonW->status === 302);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);
