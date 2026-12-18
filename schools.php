@@ -68,6 +68,9 @@ if ($adding && $form === null) {
     $form = ['name' => '', 'school_code' => '', 'level' => 'k12', 'region' => '', 'division' => '', 'district' => '', 'address' => '',
         'head_name' => '', 'current_sy' => default_sy(), 'ww' => 40, 'pt' => 40, 'ex' => 20, 'passing' => 75, 'transmute' => 1,
         'start_date' => '', 'end_date' => ''];
+    // Kusang punan mula sa huling paaralang nailagay (karaniwang pareho ang region, division at district).
+    $last = q('SELECT region, division, district FROM schools ORDER BY id DESC LIMIT 1')->fetch();
+    if ($last) { $form = array_merge($form, $last); }
 }
 
 page_header('Mga Paaralan');
@@ -82,9 +85,41 @@ if ($form !== null) {
         <label>Antas<select name="level"><?= options(['k12' => 'K-12', 'college' => 'College'], $form['level']) ?></select></label>
       </div>
       <div class="row" style="margin-top:.6rem">
-        <label>Region<input type="text" name="region" value="<?= h($form['region']) ?>"></label>
-        <label>Division<input type="text" name="division" value="<?= h($form['division']) ?>"></label>
-        <label>District<input type="text" name="district" value="<?= h($form['district']) ?>"></label>
+        <?php
+        // Mga mungkahi: region at division mula sa listahan ng DepEd; district mula sa mga paaralang nailagay na.
+        $phDiv = require __DIR__ . '/inc/ph_divisions.php';
+        $regionOpts = ['' => '— Pumili —'] + array_combine(array_keys($phDiv), array_keys($phDiv));
+        if ($form['region'] !== '' && !isset($regionOpts[$form['region']])) { $regionOpts[$form['region']] = $form['region']; }
+        $knownDistricts = q("SELECT DISTINCT district FROM schools WHERE district <> '' ORDER BY district")->fetchAll(PDO::FETCH_COLUMN);
+        ?>
+        <label>Region<select name="region" id="f-region"><?= options($regionOpts, $form['region']) ?></select></label>
+        <label>Division<input type="text" name="division" id="f-division" list="dl-division" autocomplete="off" placeholder="Mag-type o pumili" value="<?= h($form['division']) ?>"></label>
+        <label>District<input type="text" name="district" list="dl-district" autocomplete="off" value="<?= h($form['district']) ?>"></label>
+        <datalist id="dl-division"></datalist>
+        <datalist id="dl-district"><?php foreach ($knownDistricts as $d) { echo '<option value="' . h($d) . '">'; } ?></datalist>
+        <script>
+        (function () {
+          var map = <?= json_encode($phDiv, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+          var region = document.getElementById('f-region'), division = document.getElementById('f-division'), list = document.getElementById('dl-division');
+          function fill() {
+            list.textContent = '';
+            (region.value && map[region.value] ? [region.value] : Object.keys(map)).forEach(function (r) {
+              map[r].forEach(function (d) { var o = document.createElement('option'); o.value = d; if (!region.value) { o.label = d + ' (' + r + ')'; } list.appendChild(o); });
+            });
+          }
+          region.addEventListener('change', function () {
+            if (map[region.value] && division.value && map[region.value].indexOf(division.value) < 0) { division.value = ''; }
+            fill();
+          });
+          // Kapag division ang unang pinili at iisa lang ang region nito, kusang pipiliin ang region.
+          division.addEventListener('change', function () {
+            if (region.value) { return; }
+            var hits = Object.keys(map).filter(function (r) { return map[r].indexOf(division.value) >= 0; });
+            if (hits.length === 1) { region.value = hits[0]; fill(); }
+          });
+          fill();
+        })();
+        </script>
       </div>
       <div class="row" style="margin-top:.6rem">
         <label style="flex:2 1 260px">Address<input type="text" name="address" value="<?= h($form['address']) ?>"></label>
