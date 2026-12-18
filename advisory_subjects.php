@@ -107,6 +107,7 @@ if (!$classes) {
   </div>
   <p class="muted small" style="margin:.6rem 0 0">Kusang nilalagyan ng bigat ng DepEd ang bagong subject (hal. Languages 30/50/20, Math at Science 40/40/20, MAPEH/TLE 20/60/20). Mababago ito sa class record, tab na "Ayos at Ulat".</p>
 </form>
+<p class="actions no-print" style="margin-top:1rem"><a class="btn btn-light" href="section_data.php?section=<?= $sid ?>"><?= icon('download') ?> Export / Import ng section (JSON)</a><a class="btn btn-light" href="recycle.php"><?= icon('trash') ?> Recycle Bin</a></p>
 <dialog class="modal" id="tmodal">
   <div class="modal-head"><h2>Subject teacher</h2><button type="button" data-modal-close aria-label="Isara"><?= icon('x') ?></button></div>
   <form method="post"><div class="modal-body">

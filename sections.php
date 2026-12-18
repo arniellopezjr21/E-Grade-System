@@ -24,12 +24,9 @@ if (is_post()) {
     $editId = (int)($_POST['id'] ?? 0);
     if ($editId) { $loadOwned($editId); }
     if (post_str('action') === 'delete') {
-        if (q('SELECT 1 FROM enrolments WHERE section_id = ? LIMIT 1', [$editId])->fetch()) {
-            flash('Hindi mabubura: may mga mag-aaral pa sa section na ito.', 'err');
-        } else {
-            q('DELETE FROM sections WHERE id = ?', [$editId]);
-            flash('Binura ang section.');
-        }
+        require __DIR__ . '/inc/trash.php';
+        trash_section(load_section($editId));   // kasama ang mga learner, attendance at iba pa; puwedeng ibalik mula sa Recycle Bin
+        flash('Binura ang section. Nasa Recycle Bin ito kung kailangang ibalik.');
         redirect('sections.php');
     }
     $form = ['school_id' => (int)($_POST['school_id'] ?? 0), 'school_year' => post_str('school_year', 9), 'grade_level' => post_str('grade_level', 4),
@@ -103,7 +100,7 @@ if ($form !== null) {
         if (is_admin($u)) { echo '<td>' . h($r['school_name']) . '</td>'; }
         echo '<td>' . ($r['adviser_name'] ? h($r['adviser_name']) : '<span class="tag tag-err">Wala pang adviser</span>') . '</td><td class="num">' . (int)$r['learner_count'] . '</td><td class="actions"><a class="btn btn-light btn-sm" href="sections.php?edit=' . (int)$r['id'] . '">I-edit</a>';
         if ((int)$r['learner_count'] === 0) {
-            echo '<form method="post" class="inline" data-confirm="Burahin ang section na ' . h(section_title($r)) . '?">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><input type="hidden" name="action" value="delete"><button class="btn btn-danger btn-sm">Burahin</button></form>';
+            echo '<form method="post" class="inline" data-confirm="Burahin ang section na ' . h(section_title($r)) . '? Mapupunta ito sa Recycle Bin kasama ang mga learner at attendance nito.">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><input type="hidden" name="action" value="delete"><button class="btn btn-danger btn-sm">Burahin</button></form>';
         }
         echo '</td></tr>';
     }

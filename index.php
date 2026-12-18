@@ -28,7 +28,14 @@ if (user_has_k12($u)) {
 }
 if (is_admin($u)) {
     echo '<div class="card"><h2>Mga Paaralan at User</h2><p>Magdagdag ng paaralan, teacher at school head.</p><div class="actions"><a class="btn btn-light" href="schools.php">Mga Paaralan</a><a class="btn btn-light" href="users.php">Mga User</a></div></div>';
-    echo '<div class="card"><h2>Database</h2><p>Para sa upgrade pagkatapos mag-upload ng bagong files.</p><a class="btn btn-light" href="migrate.php">I-upgrade ang Database</a></div>';
+    echo '<div class="card"><h2>Database</h2><p>Para sa upgrade pagkatapos mag-upload ng bagong files.</p><div class="actions"><a class="btn btn-light" href="migrate.php">I-upgrade ang Database</a><a class="btn btn-light" href="backup.php">Backup</a><a class="btn btn-light" href="recycle.php">Recycle Bin</a></div></div>';
 }
 echo '</div>';
 page_footer();
+// Isang kusang backup kada araw, pagkatapos maipakita ang page
+if (is_admin($u) || is_school_head($u)) {
+    require_once __DIR__ . '/inc/trash.php';
+    session_write_close();   // huwag harangan ang susunod na page habang nagba-backup
+    if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); } elseif (function_exists('litespeed_finish_request')) { litespeed_finish_request(); }
+    backup_daily_if_due($u);
+}

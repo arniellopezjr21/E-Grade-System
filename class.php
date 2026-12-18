@@ -3,6 +3,7 @@
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/sf.php';
 require __DIR__ . '/inc/class_lib.php';
+require __DIR__ . '/inc/trash.php';
 
 $class = load_class_for_user((int)($_GET['id'] ?? $_POST['id'] ?? 0));
 $u = current_user();
@@ -153,8 +154,8 @@ if (is_post()) {
         if ($n) { flash($n . ' na mag-aaral ang naidagdag.'); }
         if (!$errors) { $back('learners'); }
     } elseif ($action === 'delete_learner') {
-        q('DELETE FROM learners WHERE id = ? AND class_id = ?', [(int)($_POST['learner_id'] ?? 0), $cid]);
-        flash('Inalis ang mag-aaral at ang mga iskor niya sa klaseng ito.');
+        trash_class_learner($class, (int)($_POST['learner_id'] ?? 0));   // kinokopya muna sa Recycle Bin
+        flash('Inalis ang mag-aaral at ang mga iskor niya sa klaseng ito. Nasa Recycle Bin ito kung kailangang ibalik.');
         $back('learners');
     } elseif ($action === 'add_item') {
         $view = 'items';
@@ -230,8 +231,8 @@ if (is_post()) {
             $back('link');
         }
     } elseif ($action === 'delete_class') {
-        q('DELETE FROM classes WHERE id = ?', [$cid]);
-        flash('Binura ang klase.');
+        trash_class($class);
+        flash('Binura ang klase. Nasa Recycle Bin ito kung kailangang ibalik.');
         redirect('classes.php');
     }
 }

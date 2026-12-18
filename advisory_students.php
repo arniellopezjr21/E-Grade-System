@@ -16,11 +16,9 @@ if (is_post()) {
     $e = q('SELECT * FROM enrolments WHERE id = ? AND section_id = ?', [$enrolId, $sid])->fetch();
     if (!$e) { abort(404, 'Walang ganitong mag-aaral sa section na ito.'); }
     if (post_str('action') === 'remove') {
-        db()->beginTransaction();
-        q('DELETE FROM attendance WHERE section_id = ? AND student_id = ?', [$sid, $e['student_id']]);
-        q('DELETE FROM enrolments WHERE id = ?', [$enrolId]);
-        db()->commit();
-        flash('Inalis ang mag-aaral sa section. Nananatili ang kanyang record bilang learner ng paaralan.');
+        require_once __DIR__ . '/inc/trash.php';
+        trash_enrolment($section, $e);   // kinokopya muna sa Recycle Bin
+        flash('Inalis ang mag-aaral sa section. Nananatili ang kanyang record bilang learner ng paaralan, at puwede siyang ibalik mula sa Recycle Bin.');
         redirect('advisory_students.php?section=' . $sid);
     }
     $statusFor = $enrolId;

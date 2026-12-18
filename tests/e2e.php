@@ -575,5 +575,79 @@ check('Consolidator: hindi makita ang section ng ibang paaralan', $c['head_c']->
 $body = $c['admin']->get("consolidator.php?school={$ids['A']}");
 check('Consolidator: bukas sa SuperAdmin', $c['admin']->status === 200 && has_php_error($body) === null);
 
+/* ---- Kaligtasan ng datos: Recycle Bin, export/import ng section, backup ---- */
+echo "Kaligtasan ng datos (Recycle Bin, JSON, backup)\n";
+$cnt = fn(string $sql) => (int)$pdo->query($sql)->fetchColumn();
+$nSc = $cnt("SELECT COUNT(*) FROM scores WHERE learner_id = $crL");
+$A1->post('class.php', ['id' => $cr, 'action' => 'delete_learner', 'learner_id' => $crL]);
+check('binurang learner: wala na sa klase pero nasa Recycle Bin', $cnt("SELECT COUNT(*) FROM learners WHERE id = $crL") === 0 && $cnt("SELECT COUNT(*) FROM recycle_bin WHERE kind = 'learner'") === 1 && $nSc > 0);
+$binL = $cnt("SELECT id FROM recycle_bin WHERE kind = 'learner'");
+$c['teacher3']->post('recycle.php', ['bin_id' => $binL, 'action' => 'restore']);
+check('Recycle Bin: hindi maibalik ng ibang teacher', $c['teacher3']->status === 403 && $cnt("SELECT COUNT(*) FROM learners WHERE id = $crL") === 0);
+$c['head_c']->post('recycle.php', ['bin_id' => $binL, 'action' => 'restore']);
+check('Recycle Bin: hindi maibalik ng School Head ng ibang paaralan', $c['head_c']->status === 403);
+$A1->post('recycle.php', ['bin_id' => $binL, 'action' => 'purge']);
+check('Recycle Bin: hindi mabura nang tuluyan ng teacher', $A1->status === 403 && $cnt("SELECT COUNT(*) FROM recycle_bin WHERE id = $binL") === 1);
+$body = $A1->get('recycle.php');
+check('Recycle Bin: nakikita ng nagbura', $A1->status === 200 && has_php_error($body) === null && strpos($body, 'Ibalik') !== false);
+$A1->post('recycle.php', ['bin_id' => $binL, 'action' => 'restore']);
+check('naibalik ang learner at lahat ng iskor niya', $cnt("SELECT COUNT(*) FROM learners WHERE id = $crL AND class_id = $cr") === 1 && $cnt("SELECT COUNT(*) FROM scores WHERE learner_id = $crL") === $nSc && $cnt("SELECT COUNT(*) FROM recycle_bin WHERE id = $binL") === 0);
+// Buong class record
+$nIt = $cnt("SELECT COUNT(*) FROM items WHERE class_id = $cr");
+$nAll = $cnt("SELECT COUNT(*) FROM scores s JOIN items i ON i.id = s.item_id WHERE i.class_id = $cr");
+$A1->post('class.php', ['id' => $cr, 'action' => 'delete_class']);
+check('binurang class record: nasa Recycle Bin', $cnt("SELECT COUNT(*) FROM classes WHERE id = $cr") === 0 && $cnt("SELECT COUNT(*) FROM recycle_bin WHERE kind = 'class'") === 1);
+$c['head_a']->post('recycle.php', ['bin_id' => $cnt("SELECT id FROM recycle_bin WHERE kind = 'class'"), 'action' => 'restore']);
+check('naibalik ng School Head ang class record, mga gawain at iskor', $cnt("SELECT COUNT(*) FROM classes WHERE id = $cr AND section_id = {$ids['g7']}") === 1 && $cnt("SELECT COUNT(*) FROM items WHERE class_id = $cr") === $nIt
+    && $cnt("SELECT COUNT(*) FROM scores s JOIN items i ON i.id = s.item_id WHERE i.class_id = $cr") === $nAll && $nAll > 0);
+// Section
+$c['head_a']->post('sections.php', ['id' => $ns, 'action' => 'delete']);
+check('binurang section: nasa Recycle Bin; nananatili ang mga class record', $cnt("SELECT COUNT(*) FROM sections WHERE id = $ns") === 0 && $cnt("SELECT COUNT(*) FROM enrolments WHERE section_id = $ns") === 0
+    && $cnt("SELECT COUNT(*) FROM classes WHERE id = {$subs[1]['id']} AND section_id IS NULL") === 1);
+$c['head_a']->post('recycle.php', ['bin_id' => $cnt("SELECT id FROM recycle_bin WHERE kind = 'section'"), 'action' => 'restore']);
+check('naibalik ang section, mga learner nito, at ang kabit ng mga subject', $cnt("SELECT COUNT(*) FROM sections WHERE id = $ns") === 1 && $cnt("SELECT COUNT(*) FROM enrolments WHERE section_id = $ns") === 2 && $cnt("SELECT COUNT(*) FROM classes WHERE section_id = $ns") === 2);
+// Learner na inalis sa section
+$en = $pdo->query("SELECT id, student_id FROM enrolments WHERE section_id = $ns LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$T3->post('advisory_students.php', ['section' => $ns, 'enrol_id' => $en['id'], 'action' => 'remove']);
+check('inalis sa section: nasa Recycle Bin', $cnt("SELECT COUNT(*) FROM enrolments WHERE id = {$en['id']}") === 0 && $cnt("SELECT COUNT(*) FROM recycle_bin WHERE kind = 'enrolment'") === 1);
+$T3->post('recycle.php', ['bin_id' => $cnt("SELECT id FROM recycle_bin WHERE kind = 'enrolment'"), 'action' => 'restore']);
+check('naibalik ang learner sa section', $cnt("SELECT COUNT(*) FROM enrolments WHERE id = {$en['id']}") === 1);
+// Export at import (pagsasanib na hindi nakakasira)
+$json = $c['head_a']->get("section_data.php?section={$ids['g7']}&export=1");
+$ex = json_decode($json, true);
+check('export ng section: wastong JSON na may learners, subjects at iskor', is_array($ex) && $ex['app'] === 'egrade-section' && count($ex['students']) > 20 && count($ex['classes']) >= 9 && !empty($ex['classes'][0]['items']));
+$A1->get("section_data.php?section=$ns&export=1");
+check('export: bawal sa hindi sakop na section', $A1->status === 403);
+$before = $cnt("SELECT COUNT(*) FROM scores s JOIN items i ON i.id = s.item_id JOIN classes c ON c.id = i.class_id WHERE c.section_id = {$ids['g7']}");
+$pick = $pdo->query("SELECT s.item_id, s.learner_id, s.score FROM scores s JOIN items i ON i.id = s.item_id WHERE i.class_id = $cr ORDER BY s.item_id, s.learner_id LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+$pdo->exec("DELETE FROM scores WHERE item_id = {$pick[0]['item_id']} AND learner_id = {$pick[0]['learner_id']}");
+$pdo->exec("UPDATE scores SET score = 3 WHERE item_id = {$pick[1]['item_id']} AND learner_id = {$pick[1]['learner_id']}");
+$jf = sys_get_temp_dir() . '/section_test.json';
+file_put_contents($jf, $json);
+$body = text_of($c['head_a']->upload('section_data.php', ['section' => $ids['g7']], 'file', $jf, 'section.json'));
+check('import: naibalik ang nawawalang iskor lang', strpos($body, 'Tapos ang pagsasanib') !== false && $cnt("SELECT COUNT(*) FROM scores s JOIN items i ON i.id = s.item_id JOIN classes c ON c.id = i.class_id WHERE c.section_id = {$ids['g7']}") === $before
+    && (float)$pdo->query("SELECT score FROM scores WHERE item_id = {$pick[0]['item_id']} AND learner_id = {$pick[0]['learner_id']}")->fetchColumn() === (float)$pick[0]['score'], substr($body, 0, 500));
+check('import: hindi pinalitan ang iskor na nasa system na', (float)$pdo->query("SELECT score FROM scores WHERE item_id = {$pick[1]['item_id']} AND learner_id = {$pick[1]['learner_id']}")->fetchColumn() === 3.0);
+check('import: walang nadobleng learner, gawain o subject', $cnt("SELECT COUNT(*) FROM items WHERE class_id = $cr") === $nIt && $cnt("SELECT COUNT(*) FROM classes WHERE section_id = {$ids['g7']}") === count($ex['classes']) && strpos($body, '0 bagong learner ng paaralan · 0 na in-enrol sa section · 0 subject · 0 gawain · 0 learner sa class record · 1 iskor') !== false, substr($body, 0, 600));
+$pdo->exec("UPDATE scores SET score = {$pick[1]['score']} WHERE item_id = {$pick[1]['item_id']} AND learner_id = {$pick[1]['learner_id']}");
+file_put_contents($jf, '{"app":"iba"}');
+$body = text_of($c['head_a']->upload('section_data.php', ['section' => $ids['g7']], 'file', $jf, 'x.json'));
+check('import: tinatanggihan ang hindi wastong file', strpos($body, 'Hindi ito wastong export') !== false);
+// Backup
+$A1->get('backup.php');
+check('Backup: bawal sa teacher', $A1->status === 403);
+$c['head_a']->get('index.php');
+check('kusang backup kada araw sa pagbukas ng Dashboard', $cnt("SELECT COUNT(*) FROM backups WHERE kind = 'daily'") === 1);
+$c['head_a']->get('index.php');
+check('isang beses lang kada araw', $cnt("SELECT COUNT(*) FROM backups WHERE kind = 'daily'") === 1);
+$c['admin']->post('backup.php', ['action' => 'backup_now']);
+$bk = $cnt("SELECT id FROM backups WHERE kind = 'manual'");
+check('Backup ngayon: naimbak', $bk > 0);
+$gz = $c['admin']->post('backup.php', ['action' => 'download', 'backup_id' => $bk]);
+$sqlText = (string)@gzdecode($gz);
+check('backup: SQL na may datos ng mga table, walang sarili nitong table', strpos($sqlText, 'INSERT INTO `schools`') !== false && strpos($sqlText, 'INSERT INTO `scores`') !== false && strpos($sqlText, '`backups`') === false);
+$body = $c['admin']->get('backup.php');
+check('page ng Backup', $c['admin']->status === 200 && has_php_error($body) === null && strpos($body, 'Backup ngayon') !== false);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);
