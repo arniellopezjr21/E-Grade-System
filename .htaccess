@@ -10,4 +10,6 @@ Options -Indexes
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^(inc|install|tests|reference)(/|$) - [F,L]
+  # Bawal ang mga nakatagong file at folder gaya ng .git (maliban sa .well-known na gamit ng SSL)
+  RewriteRule (^|/)\.(?!well-known) - [F,L]
 </IfModule>
