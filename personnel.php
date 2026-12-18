@@ -99,6 +99,10 @@ if ($form !== null) {
       // Mga mungkahi: mga user na wala pang Personnel profile. Pagpili, kusang mapipili ang account at paaralan.
       $taken = array_flip(array_map('intval', q('SELECT user_id FROM personnel WHERE user_id IS NOT NULL AND id <> ?', [$editId])->fetchAll(PDO::FETCH_COLUMN)));
       $sug = [];
+      // Kasama rin ang SuperAdmin bilang pangalan lang (walang ikakabit na account dahil wala siyang paaralan).
+      if (is_admin($u)) {
+          foreach (q("SELECT full_name FROM users WHERE role = 'superadmin' AND active = 1 ORDER BY full_name")->fetchAll(PDO::FETCH_COLUMN) as $n) { $sug[] = ['value' => name_to_listing($n), 'label' => 'SuperAdmin']; }
+      }
       foreach ($users as $x) {
           if (!isset($taken[(int)$x['id']])) { $sug[] = ['value' => name_to_listing($x['full_name']), 'label' => $schoolOpts[$x['school_id']], 'data' => ['user' => $x['id'], 'school' => $x['school_id']]]; }
       }

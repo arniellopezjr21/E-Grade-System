@@ -126,9 +126,12 @@ if ($form !== null) {
         <?php
         // Mga mungkahi: mga School Head at personnel ng paaralang ito (o lahat ng School Head kapag bagong paaralan).
         $sug = [];
-        $headRows = $editId
-            ? q("SELECT full_name, 'School Head' AS note FROM users WHERE school_id = ? AND role = 'school_head' AND active = 1", [$editId])->fetchAll()
-            : q("SELECT u.full_name, s.name AS note FROM users u LEFT JOIN schools s ON s.id = u.school_id WHERE u.role = 'school_head' AND u.active = 1")->fetchAll();
+        // Una ang School Head ng paaralang ito, tapos lahat ng iba pang aktibong user (kasama ang SuperAdmin).
+        $roleNames = ['superadmin' => 'SuperAdmin', 'school_head' => 'School Head', 'teacher' => 'Teacher'];
+        $headRows = q("SELECT u.full_name, u.role, s.name AS school_name FROM users u LEFT JOIN schools s ON s.id = u.school_id WHERE u.active = 1
+                       ORDER BY (u.school_id <=> ?) DESC, (u.role = 'school_head') DESC, u.full_name", [$editId ?: null])->fetchAll();
+        foreach ($headRows as &$x) { $x['note'] = trim($roleNames[$x['role']] . ' · ' . ($x['school_name'] ?? ''), ' ·'); }
+        unset($x);
         foreach ($headRows as $x) { $sug[$x['full_name']] = ['value' => $x['full_name'], 'label' => (string)$x['note']]; }
         if ($editId) {
             foreach (q('SELECT full_name, position FROM personnel WHERE school_id = ? ORDER BY full_name', [$editId])->fetchAll() as $x) {
