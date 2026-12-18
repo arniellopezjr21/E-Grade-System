@@ -132,7 +132,7 @@ $pages[] = ['adviser1', "sf9.php?section=$g7&all=1", true];
 $pages[] = ['adviser1', "sf9.php?section=$g7", false];
 $pages[] = ['adviser1', "sf10.php?section=$g7", false];
 foreach (['index.php', 'classes.php', 'classes.php?add=1', 'school_forms.php', "school_forms.php?section=$g7", "advisory_students.php?section=$g7",
-             "advisory_students.php?section=$g7&status=1", "student.php?section=$g7", "student.php?section=$g7&id=$m1", "advisory_import.php?section=$g7",
+             "advisory_students.php?section=$g7&status=1", "advisory_sheet.php?section=$g7", "student.php?section=$g7", "student.php?section=$g7&id=$m1", "advisory_import.php?section=$g7",
              "advisory_attendance.php?section=$g7&month=2026-06", "advisory_attendance.php?section=$g7&month=2026-07", "advisory_health.php?section=$g7",
              "advisory_books.php?section=$g7", "advisory_values.php?section=$g7&term=2", "advisory_remedial.php?section=$g7", "sf10_edit.php?section=$g7&student=$m1", 'password.php'] as $p) {
     $pages[] = ['adviser1', $p, false];
@@ -175,7 +175,7 @@ foreach ($schoolForms as $form => $qs) {
     foreach (['adviser1', 'teacher3', 'college1', 'head_c', 'adviser_c'] as $who) { $deny[] = [$who, "$form.php?$qs"]; $deny[] = [$who, "$form.php?$qs&format=xlsx"]; }
 }
 foreach (['sf5a', 'sf5b'] as $form) { foreach (['adviser1', 'admin', 'teacher3', 'head_c'] as $who) { $deny[] = [$who, "$form.php?section=$g11"]; } }
-foreach (['advisory_students', 'advisory_import', 'advisory_attendance', 'advisory_health', 'advisory_books', 'advisory_values', 'advisory_remedial', 'student'] as $p) {
+foreach (['advisory_sheet', 'advisory_students', 'advisory_import', 'advisory_attendance', 'advisory_health', 'advisory_books', 'advisory_values', 'advisory_remedial', 'student'] as $p) {
     foreach (['adviser2', 'teacher3', 'college1', 'head_c', 'adviser_c'] as $who) { $deny[] = [$who, "$p.php?section=$g7"]; }
 }
 foreach (['adviser2', 'teacher3', 'head_c'] as $who) { $deny[] = [$who, "sf10_edit.php?section=$g7&student=$m1"]; $deny[] = [$who, "school_forms.php?section=$g7"]; }
@@ -339,6 +339,22 @@ check('import ng 2 hanay mula sa paste', $a->status === 302 && (int)$pdo->query(
 $body = $a->post('advisory_import.php', ['section' => $g7, 'rows' => "500000000004\tOk\tIsa\t\t\tM\n12\tMali\tLrn\t\t\tM\n500000000004\tDoble\tLrn\t\t\tF\n"]);
 check('import na may mali: walang na-save at may mensahe kada hanay', $a->status === 200 && strpos($body, 'Walang na-save.') !== false && strpos($body, 'Dapat eksaktong 12 numero ang LRN.') !== false
     && strpos($body, 'Nadoble ang LRN') !== false && (int)$pdo->query("SELECT COUNT(*) FROM students WHERE lrn = '500000000004'")->fetchColumn() === 0);
+// SF1 sheet: i-edit ang isang hanay at magdagdag ng bago sa iisang save
+$a->post('advisory_sheet.php', ['section' => $g7, 'payload' => json_encode([
+    (string)$ids['F']['2'] => ['lrn' => $pdo->query('SELECT lrn FROM students WHERE id = ' . (int)$ids['F']['2'])->fetchColumn(), 'last_name' => 'Bautista', 'first_name' => 'Binago', 'sex' => 'f', 'birthdate' => '02/03/2013', 'religion' => 'Sample'],
+    'n1' => ['lrn' => '500000000009', 'last_name' => 'Sheet', 'first_name' => 'Bago', 'sex' => 'M', 'birthdate' => '2013-09-09'],
+    'n2' => ['lrn' => '', 'last_name' => '', 'first_name' => ''],
+])]);
+check('SF1 sheet: na-save ang edit at ang bagong hanay', $a->status === 302
+    && $pdo->query('SELECT CONCAT(first_name, sex, birthdate) FROM students WHERE id = ' . (int)$ids['F']['2'])->fetchColumn() === 'BinagoF2013-02-03'
+    && (int)$pdo->query("SELECT COUNT(*) FROM enrolments e JOIN students s ON s.id = e.student_id WHERE s.lrn = '500000000009' AND e.section_id = $g7 AND e.status = 'enrolled'")->fetchColumn() === 1, 'status ' . $a->status);
+$body = $a->post('advisory_sheet.php', ['section' => $g7, 'payload' => json_encode(['n1' => ['lrn' => '123', 'last_name' => 'Mali', 'first_name' => 'Lrn', 'sex' => 'M'], 'n2' => ['lrn' => '500000000010', 'last_name' => 'Ok', 'first_name' => 'Sana', 'sex' => 'F']])]);
+check('SF1 sheet na may mali: walang na-save, may mensahe sa cell', $a->status === 200 && strpos($body, 'Dapat eksaktong 12 numero ang LRN.') !== false && strpos($body, 'value="Sana"') !== false
+    && (int)$pdo->query("SELECT COUNT(*) FROM students WHERE lrn = '500000000010'")->fetchColumn() === 0);
+$a->post('advisory_sheet.php', ['section' => $g7, 'payload' => json_encode([(string)$ids['M11']['1'] => ['lrn' => '900001000023', 'last_name' => 'Nakaw', 'first_name' => 'X', 'sex' => 'M']])]);
+check('SF1 sheet: hanay ng ibang section = 403', $a->status === 403, 'status ' . $a->status);
+$c['adviser2']->post('advisory_sheet.php', ['section' => $g7, 'payload' => '{}']);
+check('SF1 sheet: POST ng ibang adviser = 403', $c['adviser2']->status === 403);
 $csrf = $a->csrf();
 $json = $a->request('advisory_attendance.php', ['csrf' => $csrf, 'section' => $g7, 'month' => '2026-06', 'action' => 'mark', 'student' => $ids['M']['6'], 'day' => '2026-06-01', 'status' => 'tardy'], ['X-Requested-With: fetch']);
 check('attendance toggle (AJAX)', $a->status === 200 && strpos($json, '"ok":true') !== false, $json);
