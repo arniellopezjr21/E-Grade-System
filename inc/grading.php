@@ -2,7 +2,7 @@
 /**
  * Pag-compute ng marka. Iisa lang ang computation sa buong system:
  *   compute_learner()  - mula sa items at scores ng isang learner (class record)
- *   compute_deped()    - K-12, DepEd Order No. 015, s. 2026 (tatlong term)
+ *   compute_deped()    - K-12: PS, WS, Initial Grade at transmutation ng DepEd Order No. 8, s. 2015; tatlong term (DO 015, s. 2026)
  *   compute_college()  - College (Prelim, Midterm, Finals)
  * Ang School Forms ay tumatawag din dito; walang pangalawang formula.
  */
@@ -52,6 +52,96 @@ function grading_settings(string $level, ?string $settingsJson): array
     return $set;
 }
 
+/**
+ * Mga preset ng bigat ayon sa pangkat ng subject (DepEd Order No. 8, s. 2015).
+ * Bawat isa: [pangalan, ww, pt, ex].
+ */
+function weight_presets(): array
+{
+    return [
+        'lang' => ['Languages, Araling Panlipunan, EsP / Values Education', 30, 50, 20],
+        'mathsci' => ['Mathematics, Science', 40, 40, 20],
+        'mapeh' => ['MAPEH, EPP, TLE', 20, 60, 20],
+        'shs_core' => ['SHS: Core Subjects', 25, 50, 25],
+        'shs_acad' => ['SHS Academic Track: iba pang subject', 25, 45, 30],
+        'shs_acad_wi' => ['SHS Academic Track: Work Immersion, Research, Exhibit, Performance', 35, 40, 25],
+        'shs_tvl' => ['SHS TVL / Sports / Arts and Design: iba pang subject', 20, 60, 20],
+    ];
+}
+
+/** Hula ng preset mula sa pangalan ng subject o learning area; null kapag hindi matukoy. */
+function preset_for_subject(string $name, string $grade = ''): ?string
+{
+    $n = mb_strtolower($name);
+    if (in_array($grade, ['11', '12'], true)) {
+        return 'shs_core';
+    }
+    if (preg_match('/math|science|agham|sipnayan/', $n)) {
+        return 'mathsci';
+    }
+    if (preg_match('/mapeh|music|arts|physical|p\.e\.|health|epp|tle|technology and livelihood|edukasyong pantahanan|sining|musika/', $n)) {
+        return 'mapeh';
+    }
+    if (preg_match('/filipino|english|mother tongue|araling|values|pagpapakatao|esp|gmrc|makabansa|language|reading|wika/', $n)) {
+        return 'lang';
+    }
+    return null;
+}
+
+/** Patakaran ng isang klase: patakaran ng paaralan, pero ang bigat ay sa klase kapag itinakda ('{"ww":30,"pt":50,"ex":20}'). */
+function class_grading(array $set, ?string $weightsJson): array
+{
+    $w = $weightsJson ? json_decode($weightsJson, true) : null;
+    if (is_array($w) && isset($w['ww'], $w['pt'], $w['ex']) && abs($w['ww'] + $w['pt'] + $w['ex'] - 100) < 0.01) {
+        $set['weights'] = ['ww' => (float)$w['ww'], 'pt' => (float)$w['pt'], 'ex' => (float)$w['ex']];
+        $set['weights_custom'] = true;
+    }
+    return $set;
+}
+
+/** Marka ng pinagsamang subject (hal. MAPEH): average ng mga bahagi, bilog sa buong numero; null kapag may kulang. */
+function average_grade(array $parts): ?int
+{
+    if (!$parts || in_array(null, $parts, true)) {
+        return null;
+    }
+    return (int)round(array_sum($parts) / count($parts));
+}
+
+/**
+ * Ranggo mula sa pinakamataas: magkapareho ang marka = magkapareho ang ranggo, at nilalaktawan ang kasunod (1, 2, 2, 4).
+ * $grades: id => marka (ang null ay walang ranggo). Ibinabalik: id => ranggo.
+ */
+function rank_grades(array $grades): array
+{
+    $vals = array_filter($grades, fn($g) => $g !== null);
+    arsort($vals);
+    $rank = [];
+    $pos = 0;
+    $prev = null;
+    $cur = 0;
+    foreach ($vals as $id => $g) {
+        $pos++;
+        if ($prev === null || abs($g - $prev) > 1e-9) {
+            $cur = $pos;
+            $prev = $g;
+        }
+        $rank[$id] = $cur;
+    }
+    return $rank;
+}
+
+/** Antas ng kahusayan ayon sa DepEd Order No. 8, s. 2015: [paglalarawan, daglat]. */
+function do8_descriptor(?float $grade): array
+{
+    if ($grade === null) { return ['', '']; }
+    if ($grade >= 90) { return ['Outstanding', 'O']; }
+    if ($grade >= 85) { return ['Very Satisfactory', 'VS']; }
+    if ($grade >= 80) { return ['Satisfactory', 'S']; }
+    if ($grade >= 75) { return ['Fairly Satisfactory', 'FS']; }
+    return ['Did Not Meet Expectations', 'DNME'];
+}
+
 /** Transmutation table ng DepEd (initial grade 60 = 75). */
 function transmute(float $initial): int
 {
@@ -68,10 +158,11 @@ function transmute(float $initial): int
  * Ang term na walang item o walang kahit isang iskor ay null (hindi zero).
  * Ang Final Grade ay lumalabas lang kapag kumpleto ang tatlong term.
  */
-function grade_from_totals(array $tot, array $set): array
+function grade_from_totals(array $tot, array $set, array $overrides = []): array
 {
     $terms = [];
     $detail = [];
+    $auto = [];
     foreach (array_keys($set['terms']) as $t) {
         $sum = 0.0;
         $wsum = 0.0;
@@ -83,8 +174,9 @@ function grade_from_totals(array $tot, array $set): array
                 $detail[$t][$c] = null;
                 continue;
             }
-            $pct = $x['score'] / $x['max'] * 100;
+            $pct = $x['score'] / $x['max'] * 100;   // PS = kabuuang iskor / kabuuang HPS x 100
             $detail[$t][$c] = $pct;
+            $detail[$t]['ws'][$c] = $pct * $set['weights'][$c] / 100;   // WS = PS x bigat
             $sum += $pct * $set['weights'][$c];
             $wsum += $set['weights'][$c];
             $n += (int)$x['n'];
@@ -98,25 +190,34 @@ function grade_from_totals(array $tot, array $set): array
         $detail[$t]['initial'] = $initial;
         $terms[$t] = $set['transmute'] ? transmute($initial) : (int)round($initial);
     }
+    // Manual na marka: pinapalitan ang kinuwentang marka ng term; nakatala kung alin ang pinalitan
+    $auto = $terms;
+    $overridden = [];
+    foreach ($overrides as $t => $g) {
+        if (array_key_exists($t, $terms) && is_numeric($g)) {
+            $terms[$t] = (int)$g;
+            $overridden[] = (int)$t;
+        }
+    }
     $final = null;
     if (!in_array(null, $terms, true) && $terms) {
         $final = (int)round(array_sum($terms) / count($terms));
     }
-    return ['terms' => $terms, 'final' => $final, 'detail' => $detail];
+    return ['terms' => $terms, 'final' => $final, 'detail' => $detail, 'auto' => $auto, 'overridden' => $overridden];
 }
 
 /** K-12: DepEd Order No. 015, s. 2026. */
-function compute_deped(array $tot, array $set): array
+function compute_deped(array $tot, array $set, array $overrides = []): array
 {
-    $r = grade_from_totals($tot, $set);
+    $r = grade_from_totals($tot, $set, $overrides);
     $r['remarks'] = $r['final'] === null ? '' : ($r['final'] >= $set['passing'] ? 'Passed' : 'Failed');
     return $r;
 }
 
 /** College: Prelim, Midterm, Finals. */
-function compute_college(array $tot, array $set): array
+function compute_college(array $tot, array $set, array $overrides = []): array
 {
-    $r = grade_from_totals($tot, $set);
+    $r = grade_from_totals($tot, $set, $overrides);
     $r['remarks'] = $r['final'] === null ? '' : ($r['final'] >= $set['passing'] ? 'Passed' : 'Failed');
     return $r;
 }
@@ -125,7 +226,7 @@ function compute_college(array $tot, array $set): array
  * Marka ng isang learner sa isang klase.
  * $items: listahan ng items ng klase; $scores: item_id => score ng learner na ito.
  */
-function compute_learner(string $level, array $items, array $scores, array $set): array
+function compute_learner(string $level, array $items, array $scores, array $set, array $overrides = []): array
 {
     $tot = [];
     foreach ($items as $it) {
@@ -140,5 +241,5 @@ function compute_learner(string $level, array $items, array $scores, array $set)
             $tot[$t][$c]['n']++;
         }
     }
-    return $level === 'college' ? compute_college($tot, $set) : compute_deped($tot, $set);
+    return $level === 'college' ? compute_college($tot, $set, $overrides) : compute_deped($tot, $set, $overrides);
 }

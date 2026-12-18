@@ -38,7 +38,7 @@ function sf_grades(array $sections, array $set, ?int $semester = null, ?int $onl
 
     // 2. Mga naka-link na subject class
     $classes = [];
-    $sql = "SELECT id, section_id, subject, learning_area, semester FROM classes WHERE section_id IN ($in)";
+    $sql = "SELECT id, section_id, subject, learning_area, semester, weights FROM classes WHERE section_id IN ($in)";
     $p = $secIds;
     if ($semester) {
         $sql .= ' AND (semester IS NULL OR semester = ?)';
@@ -48,9 +48,19 @@ function sf_grades(array $sections, array $set, ?int $semester = null, ?int $onl
         $classes[(int)$r['section_id']][] = $r;
     }
     $classIds = [];
+    $classWeights = [];
     foreach ($classes as $list) {
         foreach ($list as $c) {
             $classIds[] = (int)$c['id'];
+            $classWeights[(int)$c['id']] = $c['weights'];
+        }
+    }
+    // Mga manual na marka (override) ng class record: iisa ang lumalabas sa class record at sa School Forms
+    $ov = [];
+    foreach (array_chunk($classIds, 500) as $chunk) {
+        foreach (q('SELECT o.class_id, l.student_id, o.term, o.grade FROM grade_overrides o JOIN learners l ON l.id = o.learner_id
+                    WHERE l.student_id IS NOT NULL AND o.class_id IN (' . in_marks($chunk) . ')', $chunk) as $r) {
+            $ov[(int)$r['class_id']][(int)$r['student_id']][(int)$r['term']] = (int)$r['grade'];
         }
     }
 
@@ -76,7 +86,7 @@ function sf_grades(array $sections, array $set, ?int $semester = null, ?int $onl
     }
 
     // Marka ng isang learner sa isang klase, sa pamamagitan ng compute_deped()
-    $gradeOf = function (int $classId, int $studentId) use (&$max, &$sum, $set): array {
+    $gradeOf = function (int $classId, int $studentId) use (&$max, &$sum, $set, &$classWeights, &$ov): array {
         $tot = [];
         foreach ($max[$classId] ?? [] as $t => $comps) {
             foreach ($comps as $c => $m) {
@@ -84,7 +94,11 @@ function sf_grades(array $sections, array $set, ?int $semester = null, ?int $onl
                 $tot[$t][$c] = ['score' => $x[0], 'max' => $m, 'n' => $x[1]];
             }
         }
-        $g = compute_deped($tot, $set);
+        $o = $ov[$classId][$studentId] ?? [];
+        if (!$tot && $o) {   // may manual na marka kahit wala pang gawain
+            foreach (array_keys($set['terms']) as $t) { $tot[$t] = []; }
+        }
+        $g = compute_deped($tot, class_grading($set, $classWeights[$classId] ?? null), $o);
         return ['terms' => $g['terms'], 'final' => $g['final']];
     };
     $blank = ['terms' => array_fill_keys(array_keys($set['terms']), null), 'final' => null];

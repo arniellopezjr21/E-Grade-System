@@ -2,6 +2,7 @@
 /** Tab: Mga Mag-aaral ng subject class. */
 $learners = q("SELECT * FROM learners WHERE class_id = ? ORDER BY sex = 'F', last_name, first_name", [$cid])->fetchAll();
 ?>
+<?php if ($locked): ?><div class="card" style="background:#fffbeb;border-color:#ffd230"><?= icon('lock') ?> Naka-lock ang class record. I-unlock sa tab na "Ayos at Ulat" para makapagbago.</div><?php endif; ?>
 <?php if ($class['section_id']): ?>
   <div class="flash flash-warn">Naka-link ang klaseng ito sa isang section. Ang mga may tatak na <span class="tag tag-gold">section</span> ay galing sa listahan ng adviser; doon pinapalitan ang pangalan nila.</div>
 <?php endif; ?>

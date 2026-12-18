@@ -2,13 +2,16 @@
 /** Class record ng isang subject class. Ang bawat tab ay nasa inc/views/. */
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/sf.php';
+require __DIR__ . '/inc/class_lib.php';
 
 $class = load_class_for_user((int)($_GET['id'] ?? $_POST['id'] ?? 0));
 $u = current_user();
 $cid = (int)$class['id'];
 $isK12 = $class['school_level'] === 'k12';
-$set = grading_settings($class['school_level'], $class['school_settings']);
-$views = ['learners' => 'Mga Mag-aaral', 'items' => 'Mga Gawain', 'scores' => 'Mga Iskor', 'grades' => 'Mga Marka'];
+$schoolSet = grading_settings($class['school_level'], $class['school_settings']);
+$set = class_grading($schoolSet, $class['weights'] ?? null);   // bigat ng subject kung mayroon; kung wala, ang sa paaralan
+$locked = (int)($class['locked'] ?? 0) === 1;
+$views = ['learners' => 'Mga Mag-aaral', 'items' => 'Mga Gawain', 'scores' => 'Mga Iskor', 'grades' => 'Mga Marka', 'settings' => 'Ayos at Ulat'];
 if ($isK12) {
     $views['link'] = 'Section at Learning Area';
 }
@@ -22,7 +25,105 @@ $back = fn(string $v, string $extra = '') => redirect('class.php?id=' . $cid . '
 if (is_post()) {
     require_post_csrf();
     $action = post_str('action');
-    if ($action === 'add_learner') {
+    if ($locked && $action !== 'toggle_lock') {
+        // Naka-lock: walang anumang pagbabago hangga't hindi ina-unlock (sinusuri sa server, hindi lang itinatago ang button)
+        flash('Naka-lock ang class record na ito. I-unlock muna sa tab na "Ayos at Ulat" bago mag-edit.', 'err');
+        $back('settings');
+    }
+    if ($action === 'toggle_lock') {
+        q('UPDATE classes SET locked = ? WHERE id = ?', [$locked ? 0 : 1, $cid]);
+        flash($locked ? 'Na-unlock ang class record. Puwede na ulit mag-edit.' : 'Na-lock ang class record. Hindi na mababago ang mga iskor at marka hangga\'t hindi ina-unlock.');
+        $back('settings');
+    } elseif ($action === 'save_settings') {
+        $view = 'settings';
+        $w = null;
+        if (post_str('weights_mode') === 'custom') {
+            $w = [];
+            foreach (COMPONENTS as $c) {
+                $v = post_str('w_' . $c);
+                if (!is_numeric($v) || $v < 0 || $v > 100) { $errors['weights'] = 'Numero mula 0 hanggang 100 ang bawat bigat.'; }
+                $w[$c] = round((float)$v, 2);
+            }
+            if (!$errors && abs(array_sum($w) - 100) > 0.01) { $errors['weights'] = 'Dapat 100% ang kabuuan ng tatlong bigat. Ngayon ay ' . array_sum($w) . '%.'; }
+        }
+        $sigs = [];
+        $roles = (array)($_POST['sig_role'] ?? []);
+        $names = (array)($_POST['sig_name'] ?? []);
+        for ($i = 0; $i < 3; $i++) {
+            $role = in_array($roles[$i] ?? '', ['Prepared by', 'Checked by', 'Approved by'], true) ? $roles[$i] : 'Prepared by';
+            $name = mb_substr(trim((string)($names[$i] ?? '')), 0, 150);
+            if ($name !== '') { $sigs[] = [$role, $name]; }
+        }
+        if (!$errors) {
+            q('UPDATE classes SET weights = ?, subject_teacher = ?, signatories = ? WHERE id = ?',
+                [$w ? json_encode($w) : null, post_str('subject_teacher', 150), $sigs ? json_encode($sigs, JSON_UNESCAPED_UNICODE) : null, $cid]);
+            flash('Na-save ang ayos ng class record.');
+            $back('settings');
+        }
+    } elseif ($action === 'save_override' || $action === 'clear_override') {
+        $lid = (int)($_POST['learner_id'] ?? 0);
+        $term = (int)($_POST['term'] ?? 0);
+        $ok = isset($set['terms'][$term]) && q('SELECT 1 FROM learners WHERE id = ? AND class_id = ?', [$lid, $cid])->fetch();
+        if (!$ok) {
+            flash('Hindi makita ang mag-aaral o term na iyan sa klaseng ito.', 'err');
+        } elseif ($action === 'clear_override') {
+            q('DELETE FROM grade_overrides WHERE class_id = ? AND learner_id = ? AND term = ?', [$cid, $lid, $term]);
+            flash('Ibinalik sa auto-calculation ang marka.');
+        } else {
+            $g = post_str('grade');
+            if (!ctype_digit($g) || (int)$g < 60 || (int)$g > 100) {
+                flash('Hindi na-save: buong numero mula 60 hanggang 100 ang manual na marka.', 'err');
+            } else {
+                q('INSERT INTO grade_overrides (class_id, learner_id, term, grade, set_by) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE grade = VALUES(grade), set_by = VALUES(set_by), set_at = NOW()', [$cid, $lid, $term, (int)$g, $u['id']]);
+                flash('Na-save ang manual na marka. May markang "manual" ito hangga\'t hindi ibinabalik sa auto.');
+            }
+        }
+        $back('grades');
+    } elseif ($action === 'import_scores') {
+        require __DIR__ . '/inc/xlsx_read.php';
+        $term = (int)($_POST['term'] ?? 1);
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || $f['size'] > 5000000) {
+            flash('Walang napiling file, o lampas ito sa 5 MB.', 'err');
+            $back('scores', '&term=' . $term);
+        }
+        $rows = sheet_read($f['tmp_name'], (string)$f['name']);
+        if (is_string($rows)) { flash($rows, 'err'); $back('scores', '&term=' . $term); }
+        $rows = array_values($rows);
+        $items = q('SELECT id, title, max_score FROM items WHERE class_id = ?', [$cid])->fetchAll(PDO::FETCH_UNIQUE);
+        $learnerIds = array_flip(q('SELECT id FROM learners WHERE class_id = ?', [$cid])->fetchAll(PDO::FETCH_COLUMN));
+        // Hanapin ang hanay ng header: ang may mga "[#id]" ng gawain
+        $cols = [];
+        $head = -1;
+        foreach ($rows as $ri => $r) {
+            foreach ($r as $ci => $v) {
+                if (preg_match('/\[#(\d+)\]/', $v, $m) && isset($items[(int)$m[1]])) { $cols[$ci] = (int)$m[1]; }
+            }
+            if ($cols) { $head = $ri; break; }
+        }
+        if (!$cols) {
+            flash('Hindi makita ang mga column ng gawain. Gamitin ang template na na-download mula rito at huwag baguhin ang unang hanay.', 'err');
+            $back('scores', '&term=' . $term);
+        }
+        $saved = 0; $bad = []; $skip = 0;
+        db()->beginTransaction();
+        foreach (array_slice($rows, $head + 1) as $r) {
+            $lid = (int)($r[0] ?? 0);
+            if (!isset($learnerIds[$lid])) { if (trim(implode('', $r)) !== '') { $skip++; } continue; }
+            foreach ($cols as $ci => $iid) {
+                $val = trim((string)($r[$ci] ?? ''));
+                if ($val === '') { continue; }   // blangko = walang babaguhin; hindi binubura ang dati nang iskor
+                if (!is_numeric($val) || $val < 0 || $val > (float)$items[$iid]['max_score']) { $bad[] = $items[$iid]['title'] . ' (' . $val . ')'; continue; }
+                q('INSERT INTO scores (item_id, learner_id, score) VALUES (?,?,?) ON DUPLICATE KEY UPDATE score = VALUES(score)', [$iid, $lid, $val]);
+                $saved++;
+            }
+        }
+        db()->commit();
+        if ($bad) { flash('Hindi na-save ang ' . count($bad) . ' iskor dahil lampas sa pinakamataas o hindi numero: ' . implode(', ', array_slice($bad, 0, 8)), 'err'); }
+        if ($skip) { flash($skip . ' na hanay ang nilaktawan dahil hindi tugma ang ID ng mag-aaral.', 'err'); }
+        flash($saved . ' na iskor ang na-save mula sa file. Hindi ginalaw ang mga blangkong cell.');
+        $back('scores', '&term=' . $term);
+    } elseif ($action === 'add_learner') {
         $view = 'learners';
         $ln = post_str('last_name', 80);
         $fn = post_str('first_name', 80);
@@ -135,11 +236,33 @@ if (is_post()) {
     }
 }
 
+if ($view === 'scores' && isset($_GET['template'])) {
+    // Template ng mga iskor: unang column ang ID ng mag-aaral, may "[#id]" ang bawat gawain para maitugma sa pag-upload
+    require_once __DIR__ . '/inc/xlsx.php';
+    $term = (int)($_GET['term'] ?? 1);
+    $rec = class_record($class, $set);
+    $its = array_values(array_filter($rec['items'], fn($i) => (int)$i['term'] === $term));
+    $head = ['ID (huwag baguhin)', 'Mag-aaral'];
+    foreach ($its as $it) { $head[] = '[#' . (int)$it['id'] . '] ' . strtoupper($it['component'] === 'ex' ? 'QA' : $it['component']) . ' ' . $it['title'] . ' /' . rtrim(rtrim($it['max_score'], '0'), '.'); }
+    $out = [array_map(fn($v) => '<b>' . xt($v) . '</b>', $head)];
+    foreach ($rec['learners'] as $l) {
+        $row = [(int)$l['id'], xt($l['last_name'] . ', ' . $l['first_name'])];
+        foreach ($its as $it) { $v = $rec['scores'][(int)$l['id']][(int)$it['id']] ?? ''; $row[] = $v === '' ? '' : (float)$v; }
+        $out[] = $row;
+    }
+    $x = Shuchkin\SimpleXLSXGen::fromArray($out, 'Iskor');
+    $x->setColWidth(1, 16)->setColWidth(2, 34);
+    $x->downloadAs(preg_replace('/[^A-Za-z0-9._-]+/', '_', 'iskor_' . $class['subject'] . '_term' . $term . '.xlsx'));
+    exit;
+}
+
 page_header($class['subject'], ['wide' => in_array($view, ['scores', 'grades'], true)]);
 echo '<div class="head-row"><div><h1>' . h($class['subject']) . '</h1><p class="muted" style="margin:0">'
     . h(trim(grade_label($class['grade_level']) . ' ' . $class['section_label'])) . ' · SY ' . h($class['school_year'])
-    . ($class['semester'] ? ' · Sem ' . (int)$class['semester'] : '') . ' · ' . h($class['teacher_name']) . ' · ' . h($class['school_name']) . '</p></div>'
-    . '<a class="btn btn-light" href="classes.php">&larr; Mga Klase</a></div>';
+    . ($class['semester'] ? ' · Sem ' . (int)$class['semester'] : '') . ' · ' . h($class['subject_teacher'] !== '' ? $class['subject_teacher'] : $class['teacher_name']) . ' · ' . h($class['school_name'])
+    . '<br><span class="tag tag-gold">' . h(weights_label($set)) . '</span> '
+    . ($locked ? '<span class="tag tag-err">' . icon('lock') . ' Naka-lock</span>' : '<span class="tag tag-ok">Bukas sa pag-edit</span>') . '</p></div>'
+    . '<a class="btn btn-light" href="' . ($class['section_id'] ? 'section.php?id=' . (int)$class['section_id'] . '&tab=subjects' : 'classes.php') . '">&larr; ' . ($class['section_id'] && is_file(__DIR__ . '/section.php') ? 'Section' : 'Mga Klase') . '</a></div>';
 $tabLinks = [];
 foreach ($views as $k => $label) {
     $tabLinks['class.php?id=' . $cid . '&view=' . $k] = $label;

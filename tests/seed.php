@@ -70,7 +70,7 @@ foreach ($colItems as $its) { foreach ($its as $it) { $ins('scores', ['item_id' 
 /* ---- 2. Upgrade gaya ng sa live site ---- */
 $ran = run_pending_migrations($pdo);
 echo 'Migration na pinatakbo: ' . implode(', ', array_keys($ran)) . "\n";
-if (array_keys($ran) !== ['002_school_forms']) { exit("MALI: inaasahang 002 lang ang tatakbo.\n"); }
+if (array_slice(array_keys($ran), 0, 1) !== ['002_school_forms'] || in_array('001_base', array_keys($ran), true)) { exit("MALI: inaasahang 002 pataas lang ang tatakbo.\n"); }
 
 /* ---- 3. Datos ng School Forms ---- */
 $headA = $user('head_a', 'Maria L. Santos', 'school_head', $A);

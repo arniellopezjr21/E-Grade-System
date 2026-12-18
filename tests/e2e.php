@@ -55,6 +55,17 @@ final class Client
         if ($withCsrf) { $fields['csrf'] = $this->csrf(); }
         return $this->request($path, $fields);
     }
+    public function upload(string $path, array $fields, string $field, string $file, string $name): string
+    {
+        $fields['csrf'] = $this->csrf();
+        $ch = curl_init($this->base . $path);
+        $fields[$field] = new CURLFile($file, 'application/octet-stream', $name);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $this->jar, CURLOPT_COOKIEFILE => $this->jar, CURLOPT_POSTFIELDS => $fields]);
+        $body = (string)curl_exec($ch);
+        $this->status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        return $body;
+    }
     public function login(string $user, string $pw): bool
     {
         $this->request('login.php', ['csrf' => $this->csrf('login.php'), 'username' => $user, 'password' => $pw]);
@@ -396,9 +407,9 @@ check('lumang learner na walang student_id: gumagana pa rin ang iskor', (float)$
 $t->post('class.php', ['id' => $ids['old'], 'action' => 'save_scores', 'term' => 1, 'payload' => json_encode(["$item:$lrn" => '150'])]);
 check('iskor na lampas sa pinakamataas: hindi na-save', (float)$pdo->query("SELECT score FROM scores WHERE item_id = $item AND learner_id = $lrn")->fetchColumn() === 95.0);
 $old = text_of($t->get("class.php?id={$ids['old']}&view=grades"));
-$has('lumang klase: marka pa rin (transmutation 70% = 81)', $old, 'Bello, Nena 81 81 81 81 Passed');
+$has('lumang klase: marka pa rin (transmutation 70% = 81)', $old, 'Bello, Nena 81 81 81 81');
 $col = text_of($c['college1']->get("class.php?id={$ids['col']}&view=grades"));
-$has('College: 88% = 88 (walang transmutation)', $col, 'Castro, Omar 88 88 88 88 Passed');
+$has('College: 88% = 88 (walang transmutation)', $col, 'Castro, Omar 88 88 88 88 1 Passed');
 check('College: walang School Forms sa menu', strpos($c['college1']->get('index.php'), 'school_forms.php') === false);
 // SuperAdmin: gumawa ng school head at section
 $ad = $c['admin'];
@@ -427,6 +438,71 @@ if (in_array('--big', $argv, true)) {
         check("bilis $path", $c[$who]->status === 200 && has_php_error($body) === null && $sec < 5.0, sprintf('%.2fs status %d %s', $sec, $c[$who]->status, (string)has_php_error($body)));
     }
 }
+
+/* ---- Class record: bigat kada subject, manual na marka, lock, upload, mga ulat ---- */
+echo "Class record (bigat, manual, lock, upload, ulat)\n";
+$cr = (int)$pdo->query("SELECT c.id FROM classes c JOIN users u ON u.id = c.teacher_id WHERE u.username = 'adviser1' AND c.section_id = {$ids['g7']} ORDER BY c.id LIMIT 1")->fetchColumn();
+$crL = (int)$pdo->query("SELECT id FROM learners WHERE class_id = $cr ORDER BY id LIMIT 1")->fetchColumn();
+$crI = $pdo->query("SELECT id, max_score FROM items WHERE class_id = $cr AND term = 1 ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+$A1 = $c['adviser1'];
+$body = $A1->get("class.php?id=$cr&view=settings");
+check('class record: tab na Ayos at Ulat', $A1->status === 200 && has_php_error($body) === null && strpos($body, 'I-lock ang Editing') !== false);
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_settings', 'weights_mode' => 'custom', 'w_ww' => '30', 'w_pt' => '50', 'w_ex' => '30', 'subject_teacher' => '']);
+check('bigat na hindi 100% ang kabuuan: hindi na-save', $pdo->query("SELECT weights FROM classes WHERE id = $cr")->fetchColumn() === null);
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_settings', 'weights_mode' => 'custom', 'w_ww' => '30', 'w_pt' => '50', 'w_ex' => '20', 'subject_teacher' => 'G. Sample Guro',
+    'sig_role' => ['Prepared by', 'Checked by', 'Approved by'], 'sig_name' => ['G. Sample Guro', 'Gng. Sample Checker', '']]);
+$w = json_decode((string)$pdo->query("SELECT weights FROM classes WHERE id = $cr")->fetchColumn(), true);
+check('bigat 30/50/20 na-save sa subject', $w == ['ww' => 30, 'pt' => 50, 'ex' => 20]);
+$body = text_of($A1->get("class.php?id=$cr&view=grades"));
+check('nakikita ang bigat sa header ng record', strpos($body, 'WW 30% · PT 50% · QA 20%') !== false, substr($body, 0, 300));
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_override', 'learner_id' => $crL, 'term' => 1, 'grade' => '101']);
+check('manual na marka na 101: tinanggihan', (int)$pdo->query("SELECT COUNT(*) FROM grade_overrides WHERE class_id = $cr")->fetchColumn() === 0);
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_override', 'learner_id' => 999999, 'term' => 1, 'grade' => '90']);
+check('manual na marka sa hindi kasaling learner: tinanggihan', (int)$pdo->query("SELECT COUNT(*) FROM grade_overrides WHERE class_id = $cr")->fetchColumn() === 0);
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_override', 'learner_id' => $crL, 'term' => 1, 'grade' => '97']);
+check('manual na marka 97: na-save', (int)$pdo->query("SELECT grade FROM grade_overrides WHERE class_id = $cr AND learner_id = $crL AND term = 1")->fetchColumn() === 97);
+$html = $A1->get("class.php?id=$cr&view=grades");
+check('may markang "manual" ang pinalitang marka', strpos($html, 'tag tag-warn') !== false && strpos($html, 'data-man="97"') !== false);
+$rep = text_of($A1->get("class_report.php?id=$cr&type=summary"));
+check('Summary of Grades: may Rank, pangkat ng lalaki/babae, pirma, at 97*', $A1->status === 200 && strpos($rep, 'SUMMARY OF GRADES PER TERM WITH RANKING') !== false && strpos($rep, 'Rank') !== false
+    && strpos($rep, 'MALE') !== false && strpos($rep, 'FEMALE') !== false && strpos($rep, '97*') !== false && strpos($rep, 'Checked by') !== false, substr($rep, 0, 400));
+$rep = text_of($A1->get("class_report.php?id=$cr&type=summary&letters=1"));
+check('Summary of Grades: letra', strpos($rep, 'O = Outstanding') !== false);
+$rep = $A1->get("class_report.php?id=$cr&type=sheet&term=1");
+check('Grading Sheet: HPS, PS, WS, Initial Grade', $A1->status === 200 && has_php_error($rep) === null && strpos($rep, 'HIGHEST POSSIBLE SCORE') !== false && strpos($rep, 'Initial Grade') !== false && strpos($rep, 'WRITTEN WORK (30%)') !== false);
+$A1->post('class.php', ['id' => $cr, 'action' => 'clear_override', 'learner_id' => $crL, 'term' => 1]);
+check('Relink: balik sa auto-calculation', (int)$pdo->query("SELECT COUNT(*) FROM grade_overrides WHERE class_id = $cr")->fetchColumn() === 0);
+// Template at upload
+$tpl = $A1->get("class.php?id=$cr&view=scores&term=1&template=1");
+check('template ng iskor: xlsx na may [#id] ng gawain', strpos((string)xlsx_text($tpl), '[#' . $crI[0]['id'] . ']') !== false);
+$before = $pdo->query("SELECT score FROM scores WHERE item_id = {$crI[1]['id']} AND learner_id = $crL")->fetchColumn();
+$csv = tempnam(sys_get_temp_dir(), 'csv');
+file_put_contents($csv, "ID,Mag-aaral,[#{$crI[0]['id']}] WW a,[#{$crI[1]['id']}] WW b\n$crL,Sample,1,\n999999,Wala,1,1\n");
+$A1->upload('class.php', ['id' => $cr, 'action' => 'import_scores', 'term' => 1], 'file', $csv, 'iskor.csv');
+check('upload: na-save ang iskor', (float)$pdo->query("SELECT score FROM scores WHERE item_id = {$crI[0]['id']} AND learner_id = $crL")->fetchColumn() === 1.0);
+check('upload: hindi binura ang dating iskor sa blangkong cell', $pdo->query("SELECT score FROM scores WHERE item_id = {$crI[1]['id']} AND learner_id = $crL")->fetchColumn() === $before && $before !== false);
+// Lock
+$A1->post('class.php', ['id' => $cr, 'action' => 'toggle_lock']);
+check('na-lock ang class record', (int)$pdo->query("SELECT locked FROM classes WHERE id = $cr")->fetchColumn() === 1);
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_scores', 'term' => 1, 'payload' => json_encode([$crI[0]['id'] . ':' . $crL => '2'])]);
+check('naka-lock: hindi nabago ang iskor', (float)$pdo->query("SELECT score FROM scores WHERE item_id = {$crI[0]['id']} AND learner_id = $crL")->fetchColumn() === 1.0);
+$nItems = (int)$pdo->query("SELECT COUNT(*) FROM items WHERE class_id = $cr")->fetchColumn();
+$A1->post('class.php', ['id' => $cr, 'action' => 'add_item', 'term' => 1, 'component' => 'ww', 'title' => 'Bawal', 'max_score' => '10', 'item_date' => '']);
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_override', 'learner_id' => $crL, 'term' => 1, 'grade' => '90']);
+$A1->post('class.php', ['id' => $cr, 'action' => 'delete_class']);
+check('naka-lock: walang nadagdag na gawain, manual na marka, o nabura', (int)$pdo->query("SELECT COUNT(*) FROM items WHERE class_id = $cr")->fetchColumn() === $nItems
+    && (int)$pdo->query("SELECT COUNT(*) FROM grade_overrides WHERE class_id = $cr")->fetchColumn() === 0 && (int)$pdo->query("SELECT COUNT(*) FROM classes WHERE id = $cr")->fetchColumn() === 1);
+check('naka-lock: naka-disable ang grid', strpos($A1->get("class.php?id=$cr&view=scores&term=1"), 'Naka-lock ang class record') !== false);
+// Ibang teacher: bawal
+$c['teacher3']->get("class_report.php?id=$cr&type=summary");
+check('ibang teacher: bawal sa ulat ng klaseng hindi kanya', $c['teacher3']->status === 403);
+$c['teacher3']->post('class.php', ['id' => $cr, 'action' => 'toggle_lock']);
+check('ibang teacher: hindi ma-unlock ang klaseng hindi kanya', (int)$pdo->query("SELECT locked FROM classes WHERE id = $cr")->fetchColumn() === 1);
+$A1->post('class.php', ['id' => $cr, 'action' => 'toggle_lock']);
+check('na-unlock', (int)$pdo->query("SELECT locked FROM classes WHERE id = $cr")->fetchColumn() === 0);
+// Ibalik ang default para hindi maapektuhan ang ibang pagsusuri
+$A1->post('class.php', ['id' => $cr, 'action' => 'save_settings', 'weights_mode' => 'default', 'subject_teacher' => '']);
+check('balik sa default na bigat ng paaralan', $pdo->query("SELECT weights FROM classes WHERE id = $cr")->fetchColumn() === null);
 
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);
