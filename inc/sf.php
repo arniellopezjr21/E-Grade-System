@@ -397,6 +397,9 @@ function sync_section_classes(int $sectionId): void
 function advisory_nav(array $section, string $current): void
 {
     $id = (int)$section['id'];
+    $tabNames = ['advisory_students.php' => 'Learners', 'advisory_subjects.php' => 'Subjects', 'advisory_attendance.php' => 'Attendance', 'advisory_health.php' => 'Health', 'advisory_books.php' => 'Mga Aklat',
+        'advisory_values.php' => 'Core Values', 'advisory_reading.php' => 'Reading', 'advisory_behavior.php' => 'Behavior', 'advisory_remedial.php' => 'Remedial'];
+    breadcrumb([[$section['school_name'], 'advisory.php?list=1'], [section_title($section), 'advisory_students.php?section=' . $id], [$tabNames[$current] ?? '', null]]);
     echo '<div class="head-row"><div><h1>' . h(section_title($section)) . '</h1><p class="muted" style="margin:0">SY ' . h($section['school_year'])
         . ' · Adviser: ' . h($section['adviser_name'] ?? 'wala pa') . ' · ' . h($section['school_name']) . '</p></div>'
         . '<div class="actions"><a class="btn btn-gold" href="school_forms.php?section=' . $id . '">School Forms</a><a class="btn btn-light" href="advisory.php?list=1">&larr; Mga section</a></div></div>';

@@ -34,6 +34,9 @@ $f2 = fn($v) => $v === null ? '' : number_format((float)$v, 2);
 $base = 'consolidator.php?school=' . $schoolId . '&sy=' . urlencode($sy);
 
 page_header('Consolidator', ['print' => 'A4 landscape']);
+breadcrumb($detailId ? [[$school['name'], $base], ['Consolidator', $base . '&term=' . $col], [section_title($secById[$detailId]), null]] : [[$school['name'], null], ['Consolidator', null]]);
+page_hero('Consolidator', 'Buod ng bawat subject at section: MPS, mean, pumasa, General Average at kalagayan ng mga learner. ' . $school['name'] . ' · SY ' . $sy . '.', '',
+    [stat_card('Mga section', count($sections), 'slate', 'grid'), stat_card('Ipinapakita', $detailId ? 'Final Grade' : $colLabel, 'blue', 'chart')], 'School Head at SuperAdmin');
 echo '<div class="print-bar no-print">';
 if ($detailId) { echo '<a class="btn btn-light" href="' . h($base . '&term=' . $col) . '">&larr; Consolidator</a>'; }
 echo '<button class="btn" type="button" onclick="window.print()">' . icon('print') . ' I-print / I-save bilang PDF</button>';

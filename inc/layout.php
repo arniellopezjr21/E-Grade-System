@@ -109,17 +109,19 @@ function page_header(string $title, array $opts = []): void
         foreach ($main + $tools as $href => $it) { echo $link($href, $it); }
         echo '<div class="nav-more"><button type="button" aria-haspopup="true" aria-expanded="false">' . icon('more') . '<span>More</span></button><div class="more-menu"></div></div>';
         echo '</nav>';
+        echo '<form class="nav-search" method="get" action="search.php" role="search">' . icon('search') . '<input type="search" name="q" maxlength="60" placeholder="Maghanap..." aria-label="Maghanap ng learner, section o klase"' . ($self === 'search.php' ? ' value="' . h(get_str('q', 60)) . '"' : '') . '></form>';
         echo '<div class="nav-tools"><span class="who" title="' . h($u['full_name']) . '">' . h($u['full_name']) . '</span>';
         echo '<button type="button" class="theme-toggle" title="Palitan ang tema (maliwanag / madilim)" aria-label="Palitan ang tema">' . str_replace('class="ic"', 'class="ic ic-moon"', icon('moon')) . str_replace('class="ic"', 'class="ic ic-sun"', icon('sun')) . '</button>';
         echo '<a href="password.php"' . ($self === 'password.php' ? ' class="on"' : '') . ' title="Palitan ang password">' . icon('key') . '<span>Password</span></a>';
         echo '<form method="post" action="logout.php" class="inline">' . csrf_field() . '<button title="Mag-logout">' . icon('logout') . '<span>Mag-logout</span></button></form></div>';
+        echo '<a class="nav-search-link" href="search.php" aria-label="Maghanap">' . icon('search') . '</a>';
         echo '<button class="nav-toggle" type="button" aria-controls="drawer" aria-expanded="false" aria-label="Buksan ang menu">' . icon('menu') . '</button>';
     }
     echo '</div></header>';
     if ($u) {
         echo '<div class="drawer-backdrop no-print" data-drawer-close></div><aside id="drawer" class="drawer no-print" aria-label="Menu">';
         echo '<div class="drawer-head"><div><strong>' . h($u['full_name']) . '</strong><span>' . h($u['username'] ?? '') . '</span></div><button type="button" data-drawer-close aria-label="Isara ang menu">' . icon('x') . '</button></div>';
-        echo '<div class="drawer-body"><h4>MAIN NAVIGATION</h4>';
+        echo '<div class="drawer-body"><form class="drawer-search" method="get" action="search.php" role="search"><input type="search" name="q" maxlength="60" placeholder="Maghanap ng learner, section, klase" aria-label="Maghanap"></form><h4>MAIN NAVIGATION</h4>';
         foreach ($main as $href => $it) { echo $link($href, $it); }
         if ($tools) {
             echo '<h4>DATABASE &amp; TOOLS</h4>';

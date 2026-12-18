@@ -30,7 +30,10 @@ $myRole = is_admin($u) ? 'admin' : (is_school_head($u) ? 'head' : 'adviser');
 $syList = array_unique(array_merge([$sy], q('SELECT DISTINCT school_year FROM sections WHERE school_id = ? ORDER BY school_year DESC', [$schoolId])->fetchAll(PDO::FETCH_COLUMN)));
 
 page_header('School Forms');
-echo '<h1>School Forms</h1>';
+if ($section) { breadcrumb([[$school['name'], 'advisory.php?list=1'], [section_title($section), 'advisory_students.php?section=' . (int)$section['id']], ['School Forms', null]]); }
+page_hero('School Forms', 'SF1 hanggang SF10: tingnan, i-print, o i-download bilang Excel. Pumili muna ng section para sa mga form na pang-section.',
+    $section ? '<a class="btn btn-hero" href="advisory_students.php?section=' . (int)$section['id'] . '">' . icon('users') . 'Buksan ang section</a>' : '',
+    [stat_card('Paaralan', $school['name'], 'slate', 'building'), stat_card('School year', $sy, 'blue', 'calendar'), stat_card('Mga section', count($sections), 'green', 'grid')], 'DepEd School Forms');
 ?>
 <form method="get" class="card">
   <div class="row">

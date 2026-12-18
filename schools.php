@@ -168,7 +168,10 @@ if ($form !== null) {
     <?php
 } else {
     $rows = q('SELECT s.*, (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id) AS user_count FROM schools s ORDER BY s.name')->fetchAll();
-    echo '<div class="head-row"><h1>Mga Paaralan</h1><a class="btn btn-gold" href="schools.php?add=1">Magdagdag</a></div>';
+    $allSchools = q('SELECT level, COUNT(*) AS n FROM schools GROUP BY level')->fetchAll(PDO::FETCH_KEY_PAIR);
+    page_hero('Mga Paaralan', 'Profile ng bawat paaralan: School ID, Region, Division, School Head at kasalukuyang school year. Kusang lumalabas ang mga ito sa mga form.',
+        '<a class="btn btn-hero" href="schools.php?add=1">' . icon('plus') . 'Magdagdag ng Paaralan</a>',
+        [stat_card('Lahat ng paaralan', array_sum($allSchools), 'slate', 'building'), stat_card('K-12', (int)($allSchools['k12'] ?? 0), 'green'), stat_card('College', (int)($allSchools['college'] ?? 0), 'blue')], 'SuperAdmin');
     echo '<div class="table-wrap"><table><tr><th>Paaralan</th><th>School ID</th><th>Antas</th><th>School year</th><th>Mga user</th><th></th></tr>';
     foreach ($rows as $r) {
         echo '<tr><td>' . h($r['name']) . '<div class="muted small">' . h($r['division']) . '</div></td><td>' . h($r['school_code']) . '</td><td><span class="tag' . ($r['level'] === 'k12' ? ' tag-gold' : '') . '">' . ($r['level'] === 'k12' ? 'K-12' : 'College') . '</span></td><td>' . h($r['current_sy']) . '</td><td>' . (int)$r['user_count'] . '</td><td><a class="btn btn-light btn-sm" href="schools.php?edit=' . (int)$r['id'] . '">I-edit</a></td></tr>';

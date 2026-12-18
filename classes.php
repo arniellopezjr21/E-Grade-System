@@ -58,22 +58,41 @@ if ($form !== null || isset($_GET['add'])) {
     </form>
     <?php
 } else {
-    $sql = 'SELECT c.*, s.name AS school_name, t.full_name AS teacher_name, se.name AS section_name,
-                   (SELECT COUNT(*) FROM learners l WHERE l.class_id = c.id) AS learner_count
+    require_once __DIR__ . '/inc/class_lib.php';
+    $sql = 'SELECT c.*, s.name AS school_name, s.level AS school_level, t.full_name AS teacher_name, se.name AS section_name, se.adviser_id AS sec_adviser, se.created_by AS sec_creator
             FROM classes c JOIN schools s ON s.id = c.school_id JOIN users t ON t.id = c.teacher_id
             LEFT JOIN sections se ON se.id = c.section_id';
     $rows = is_admin($u) ? q($sql . ' ORDER BY c.school_year DESC, s.name, c.subject')->fetchAll()
         : q($sql . ' WHERE c.teacher_id = ? ORDER BY c.school_year DESC, c.subject', [$u['id']])->fetchAll();
-    echo '<div class="head-row"><h1>Mga Klase</h1><a class="btn btn-gold" href="classes.php?add=1">Magdagdag</a></div>';
-    echo '<div class="table-wrap"><table><tr><th>Subject</th><th>Grade at Section</th><th>School year</th>' . (is_admin($u) ? '<th>Teacher</th>' : '') . '<th class="num">Mga Mag-aaral</th><th></th></tr>';
-    foreach ($rows as $r) {
-        echo '<tr><td><a href="class.php?id=' . (int)$r['id'] . '"><strong>' . h($r['subject']) . '</strong></a>' . ($r['learning_area'] !== '' ? '<div class="muted small">' . h($r['learning_area']) . '</div>' : '') . '</td>';
-        echo '<td>' . h(trim(grade_label($r['grade_level']) . ' ' . ($r['section_name'] ?? $r['section_label']))) . ($r['section_id'] ? ' <span class="tag tag-gold">naka-link</span>' : '') . '</td>';
-        echo '<td>' . h($r['school_year']) . ($r['semester'] ? ' · Sem ' . (int)$r['semester'] : '') . '</td>';
-        if (is_admin($u)) { echo '<td>' . h($r['teacher_name']) . '<div class="muted small">' . h($r['school_name']) . '</div></td>'; }
-        echo '<td class="num">' . (int)$r['learner_count'] . '</td><td><a class="btn btn-light btn-sm" href="class.php?id=' . (int)$r['id'] . '">Buksan</a></td></tr>';
+    $prog = class_progress(array_column($rows, 'id'));
+    $nLearners = 0; $kulang = 0;
+    foreach ($rows as $r) { $p = $prog[(int)$r['id']]; $nLearners += $p['learners']; if ($p['pct'] < 100) { $kulang++; } }
+    page_hero('Mga Klase', is_admin($u) ? 'Lahat ng subject class sa lahat ng paaralan. Bawat klase ay may sariling class record.' : 'Mga subject class mo. Buksan ang isa para sa mga gawain, iskor at marka.',
+        '<a class="btn btn-hero" href="classes.php?add=1">' . icon('plus') . 'Magdagdag ng Klase</a>',
+        [stat_card('Mga klase', count($rows), 'slate', 'book'), stat_card('Mga mag-aaral', $nLearners, 'green', 'users'), stat_card('Kulang pa ang iskor', $kulang, $kulang ? 'yellow' : 'green', 'alert', $kulang ? 'May cell na wala pang iskor' : 'Kumpleto lahat')],
+        'Class Record');
+    if (!$rows) {
+        empty_state('book', 'Wala pang klase', 'Gumawa ng klase para sa bawat subject na hawak mo. Sa K-12, mas madali kung gagawin ito sa tab na "Subjects" ng section.',
+            '<a class="btn" href="classes.php?add=1">' . icon('plus') . 'Magdagdag ng Klase</a>' . (user_has_k12($u) ? '<a class="btn btn-light" href="advisory.php?list=1">Mga Advisory</a>' : ''));
+    } else {
+        echo '<div class="grid" id="classgrid">';
+        foreach ($rows as $r) {
+            $id = (int)$r['id'];
+            $p = $prog[$id];
+            $place = trim(grade_label($r['grade_level']) . ' ' . ($r['section_name'] ?? $r['section_label']));
+            $mySection = $r['section_id'] && $r['school_level'] === 'k12' && (is_admin($u) || (int)$r['sec_adviser'] === (int)$u['id'] || (!$r['sec_adviser'] && (int)$r['sec_creator'] === (int)$u['id']));
+            echo '<div class="card"><h2><a href="class.php?id=' . $id . '">' . h($r['subject']) . '</a></h2>'
+                . '<p class="muted small">' . h($place !== '' ? $place : 'Walang grade/section') . ' · SY ' . h($r['school_year']) . ($r['semester'] ? ' · Sem ' . (int)$r['semester'] : '')
+                . '<br>' . icon('user') . ' ' . h($r['subject_teacher'] !== '' ? $r['subject_teacher'] : $r['teacher_name']) . (is_admin($u) ? ' · ' . h($r['school_name']) : '') . '</p>'
+                . '<p><span class="tag tag-ok">' . $p['learners'] . ' na mag-aaral</span> ' . ($r['section_id'] ? '<span class="tag tag-gold">naka-link sa section</span> ' : '')
+                . (!empty($r['locked']) ? '<span class="tag tag-err">' . icon('lock') . ' Naka-lock</span>' : '') . '</p>'
+                . '<div class="progress-row" title="' . $p['filled'] . ' sa ' . $p['cells'] . ' na cell ng iskor">' . progress_bar($p['pct'], 'Iskor na naipasok') . '<b>' . $p['pct'] . '%</b></div>'
+                . '<p class="muted small" style="margin:.25rem 0 .8rem">' . ($p['cells'] === 0 ? ($p['learners'] === 0 ? 'Wala pang mag-aaral.' : 'Wala pang gawain.') : ($p['pct'] >= 100 ? 'Kumpleto ang iskor.' : $p['filled'] . ' sa ' . $p['cells'] . ' na iskor ang naipasok')) . '</p>'
+                . '<div class="card-foot"><a class="btn btn-sm" href="class.php?id=' . $id . '">Buksan ' . icon('arrow') . '</a>'
+                . '<a class="btn btn-light btn-sm" href="class.php?id=' . $id . '&amp;view=scores">Class Record</a>'
+                . ($mySection ? '<a class="btn btn-light btn-sm" href="school_forms.php?section=' . (int)$r['section_id'] . '">School Forms</a>' : '') . '</div></div>';
+        }
+        echo '</div>';
     }
-    if (!$rows) { echo '<tr><td colspan="6" class="empty">Wala pang klase. Pindutin ang "Magdagdag".</td></tr>'; }
-    echo '</table></div>';
 }
 page_footer();

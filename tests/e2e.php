@@ -758,5 +758,37 @@ try {
 $c['teacher3']->get('login.php');
 check('Walang nakabinbing upgrade: dating asal ng login.php (redirect sa index)', $c['teacher3']->status === 302);
 
+// UI refresh: paghahanap (parehong access sa server), card grid ng mga klase, breadcrumb at banner
+$g11Lrn = $pdo->query("SELECT st.lrn FROM enrolments e JOIN students st ON st.id = e.student_id WHERE e.section_id = {$ids['g11']} ORDER BY st.id LIMIT 1")->fetchColumn();
+$body = $c['adviser2']->get('search.php?q=' . $g11Lrn);
+check('Search: nakikita ng adviser ang learner ng sarili niyang section', $c['adviser2']->status === 200 && has_php_error($body) === null && strpos($body, 'learner_record.php?section=' . $ids['g11']) !== false);
+$body = $A1->get('search.php?q=' . $g11Lrn);
+check('Search: hindi nakikita ng ibang adviser ang learner na iyon', $A1->status === 200 && strpos($body, 'learner_record.php') === false && strpos(text_of($body), 'Walang nakita') !== false);
+$body = $A1->get('search.php?q=Bonifacio');
+check('Search: walang link sa section na hindi hawak (sariling klase lang ang lumalabas)', strpos($body, 'advisory_students.php?section=' . $ids['g11']) === false && strpos($body, 'school_forms.php?section=' . $ids['g11']) === false);
+$body = $c['college1']->get('search.php?q=Mathematics');
+check('Search: hindi nakikita ng ibang teacher ang klase ng iba', strpos($body, 'class.php?id=') === false);
+$body = $AD->get('search.php?q=Mathematics');
+check('Search: nakikita ng SuperAdmin ang mga klase', strpos($body, 'class.php?id=') !== false);
+$body = $A1->get('search.php?q=' . urlencode('%'));
+check('Search: kulang sa 2 letra ay walang resulta; hindi wildcard ang %', strpos($body, 'learner_record.php') === false && strpos($body, 'class.php?id=') === false);
+$body = $A1->get('search.php?q=' . urlencode('<script>alert(1)</script>'));
+check('Search: nililinis ang tina-type', strpos($body, '<script>alert(1)</script>') === false);
+$anonS = new Client($base); $anonS->get('search.php?q=Aquino');
+check('Search: kailangang naka-login', $anonS->status === 302);
+$body = $A1->get('classes.php');
+check('Mga Klase: card grid na may banner at % ng iskor', has_php_error($body) === null && strpos($body, 'id="classgrid"') !== false && strpos($body, 'class="hero') !== false && strpos($body, 'role="progressbar"') !== false && strpos($body, 'Filipino 7') !== false && strpos($body, 'Mathematics 7') === false);
+$myClass = (int)$pdo->query("SELECT id FROM classes WHERE teacher_id = (SELECT id FROM users WHERE username = 'adviser1') AND section_id = $g7 ORDER BY id LIMIT 1")->fetchColumn();
+$body = $A1->get("class.php?id=$myClass&view=scores&term=1");
+check('Class Record: may breadcrumb (Paaralan, Section, Subject, Term)', strpos($body, 'class="crumbs') !== false && strpos(text_of($body), 'Grade 7 - Rizal') !== false && strpos($body, 'aria-current="page">Term 1<') !== false, substr(text_of($body), 0, 200));
+foreach (['index.php', 'advisory.php?list=1', 'school_forms.php', 'search.php'] as $pg) {
+    $body = $A1->get($pg);
+    check("Banner at search box sa $pg", has_php_error($body) === null && strpos($body, 'class="hero') !== false && strpos($body, 'action="search.php"') !== false && strpos($body, 'theme-toggle') !== false);
+}
+foreach (['schools.php', 'consolidator.php'] as $pg) {
+    $body = $AD->get($pg);
+    check("Banner sa $pg", $AD->status === 200 && has_php_error($body) === null && strpos($body, 'class="hero') !== false);
+}
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

@@ -258,6 +258,12 @@ if ($view === 'scores' && isset($_GET['template'])) {
 }
 
 page_header($class['subject'], ['wide' => in_array($view, ['scores', 'grades'], true)]);
+$crumbSec = $class['section_id'] ? load_section((int)$class['section_id']) : null;
+$crumbSecMine = $crumbSec && section_role($crumbSec, $u);
+breadcrumb([[$class['school_name'], 'classes.php'],
+    [$crumbSec ? section_title($crumbSec) : trim(grade_label($class['grade_level']) . ' ' . $class['section_label']), $crumbSecMine ? 'advisory_subjects.php?section=' . (int)$class['section_id'] : null],
+    [$class['subject'], 'class.php?id=' . $cid],
+    [in_array($view, ['scores'], true) ? ($set['terms'][(int)($_GET['term'] ?? 1)] ?? reset($set['terms'])) : ($views[$view] ?? ''), null]]);
 echo '<div class="head-row"><div><h1>' . h($class['subject']) . '</h1><p class="muted" style="margin:0">'
     . h(trim(grade_label($class['grade_level']) . ' ' . $class['section_label'])) . ' · SY ' . h($class['school_year'])
     . ($class['semester'] ? ' · Sem ' . (int)$class['semester'] : '') . ' · ' . h($class['subject_teacher'] !== '' ? $class['subject_teacher'] : $class['teacher_name']) . ' · ' . h($class['school_name'])

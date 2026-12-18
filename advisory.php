@@ -67,14 +67,28 @@ hero('School Year ' . ($rows[0]['school_year'] ?? default_sy()), $title, $canMan
 if (!$rows) {
     empty_state('users', 'Wala pang section', $canCreate ? 'Gumawa muna ng section, saka idagdag ang mga learner at subject.' : 'Wala ka pang advisory section. Ang SuperAdmin o School Head ang nagtatalaga ng adviser.', $canCreate ? $newBtn('') : '');
 } else {
+    // Kabuuang % ng iskor na naipasok ng mga subject ng bawat section (pinagsama-sama, walang query kada section)
+    require_once __DIR__ . '/inc/class_lib.php';
+    $secIds = array_map(fn($r) => (int)$r['id'], $rows);
+    $secCls = q('SELECT id, section_id FROM classes WHERE section_id IN (' . in_marks($secIds) . ')', $secIds)->fetchAll(PDO::FETCH_KEY_PAIR);
+    $clsProg = class_progress(array_keys($secCls));
+    $secProg = [];
+    foreach ($secCls as $cid => $sid) {
+        $secProg[$sid] = $secProg[$sid] ?? ['n' => 0, 'filled' => 0, 'cells' => 0];
+        $secProg[$sid]['n']++; $secProg[$sid]['filled'] += $clsProg[$cid]['filled']; $secProg[$sid]['cells'] += $clsProg[$cid]['cells'];
+    }
     echo '<div class="grid">';
     foreach ($rows as $r) {
         $id = (int)$r['id'];
+        $sp = $secProg[$id] ?? ['n' => 0, 'filled' => 0, 'cells' => 0];
+        $pct = $sp['cells'] > 0 ? (int)floor($sp['filled'] / $sp['cells'] * 100) : 0;
         $data = h(json_encode(['id' => $id, 'school_id' => (int)$r['school_id'], 'school_year' => $r['school_year'], 'grade_level' => $r['grade_level'], 'name' => $r['name'], 'adviser_id' => (int)$r['adviser_id']]));
         echo '<div class="card"><h2>' . h(section_title($r)) . '</h2><p class="muted small">SY ' . h($r['school_year']) . (is_admin($u) ? ' · ' . h($r['school_name']) : '')
-            . '<br>Adviser: ' . h($r['adviser_name'] ?? 'wala pa') . '</p><p><span class="tag tag-ok">' . (int)$r['learner_count'] . ' na mag-aaral</span></p>'
-            . '<div class="card-foot"><a class="btn btn-sm" href="advisory_students.php?section=' . $id . '">Dashboard ' . icon('arrow') . '</a>'
-            . '<a class="btn btn-light btn-sm" href="advisory_subjects.php?section=' . $id . '">Subjects</a>'
+            . '<br>Adviser: ' . h($r['adviser_name'] ?? 'wala pa') . '</p><p><span class="tag tag-ok">' . (int)$r['learner_count'] . ' na mag-aaral</span> <span class="tag">' . $sp['n'] . ' na subject</span></p>'
+            . '<div class="progress-row" title="' . $sp['filled'] . ' sa ' . $sp['cells'] . ' na cell ng iskor">' . progress_bar($pct, 'Iskor na naipasok') . '<b>' . $pct . '%</b></div>'
+            . '<p class="muted small" style="margin:.25rem 0 .8rem">' . ($sp['n'] === 0 ? 'Wala pang subject.' : ($sp['cells'] === 0 ? 'Wala pang gawain sa mga subject.' : ($pct >= 100 ? 'Kumpleto ang iskor.' : $sp['filled'] . ' sa ' . $sp['cells'] . ' na iskor ang naipasok'))) . '</p>'
+            . '<div class="card-foot"><a class="btn btn-sm" href="advisory_students.php?section=' . $id . '">Buksan ' . icon('arrow') . '</a>'
+            . '<a class="btn btn-light btn-sm" href="advisory_subjects.php?section=' . $id . '">Class Record</a>'
             . '<a class="btn btn-light btn-sm" href="school_forms.php?section=' . $id . '">School Forms</a>'
             . '<button type="button" class="btn btn-light btn-sm push" data-modal="secmodal" data-sec="' . $data . '" aria-label="I-edit ang section">' . icon('edit') . '</button></div></div>';
     }
