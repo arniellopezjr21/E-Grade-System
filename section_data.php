@@ -77,7 +77,7 @@ if (is_post()) {
                 $en = q('SELECT section_id FROM enrolments WHERE student_id = ? AND school_year = ?', [$stId, $section['school_year']])->fetchColumn();
                 if ($en === false) {
                     $e = is_array($s['enrolment'] ?? null) ? $s['enrolment'] : [];
-                    $status = in_array($e['status'] ?? '', ['enrolled', 'transferred_in', 'late_enrolee', 'transferred_out', 'dropped'], true) ? $e['status'] : 'enrolled';
+                    $status = in_array($e['status'] ?? '', ['enrolled', 'transferred_in', 'late_enrolee', 'transferred_out', 'dropped', 'nls'], true) ? $e['status'] : 'enrolled';
                     q('INSERT INTO enrolments (student_id, section_id, school_year, status, entry_code, date_enrolled, effective_date, remarks) VALUES (?,?,?,?,?,?,?,?)',
                         [$stId, $sid, $section['school_year'], $status, $str($e['entry_code'] ?? '', 10), valid_date($str($e['date_enrolled'] ?? '')) ?: $syInfo['start'], valid_date($str($e['effective_date'] ?? '')), $str($e['remarks'] ?? '', 255)]);
                     $rep['enrolled']++;

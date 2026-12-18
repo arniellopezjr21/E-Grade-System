@@ -4,7 +4,7 @@ $rec = class_record($class, $set);
 $learners = $rec['learners'];
 $finals = [];
 foreach ($learners as $l) { $finals[(int)$l['id']] = $rec['grades'][(int)$l['id']]['final']; }
-$rank = rank_grades($finals);
+$rank = rank_grades($finals, grading_rules()['rank_tie']);
 $canOverride = $isK12 && !$locked;
 ?>
 <p class="muted small">Bigat: <?= h(weights_label($set)) ?> ·

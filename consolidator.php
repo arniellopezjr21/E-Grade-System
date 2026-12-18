@@ -60,21 +60,24 @@ if ($detailId) {
     sf_title_block('GENERAL AVERAGE AND STATUS OF LEARNERS', section_title($sec) . ' · Adviser: ' . ($sec['adviser_name'] ?? ''), $pairs);
     $gas = [];
     foreach ($g['learners'] as $id => $l) { $gas[$id] = enrol_exited($l) ? null : $g['students'][$id]['ga']; }
-    $rank = rank_grades($gas);
-    echo '<table class="sf"><thead><tr><th style="width:8mm">#</th><th style="width:28mm">LRN</th><th>LEARNER\'S NAME</th><th style="width:12mm">Sex</th><th style="width:24mm">General Average</th><th style="width:14mm">Rank</th><th style="width:44mm">Status</th><th>Failed / incomplete learning areas</th></tr></thead><tbody>';
+    $tie = $cfg['rules']['rank_tie'];
+    $rank = rank_grades($gas, $tie);
+    $rankSex = rank_within($gas, array_column($g['learners'], 'sex', 'id'), $tie);
+    echo '<table class="sf"><thead><tr><th style="width:8mm">#</th><th style="width:28mm">LRN</th><th>LEARNER\'S NAME</th><th style="width:12mm">Sex</th><th style="width:24mm">General Average</th><th style="width:14mm">Rank</th><th style="width:18mm">Rank (by sex)</th><th style="width:44mm">Status</th><th>Failed / incomplete learning areas</th></tr></thead><tbody>';
     $i = 0;
     foreach ($g['learners'] as $id => $l) {
         $s = $g['students'][$id];
         if ($l['status'] === 'transferred_out') { $status = 'TRANSFERRED OUT'; }
         elseif ($l['status'] === 'dropped') { $status = 'DROPPED'; }
+        elseif ($l['status'] === 'nls') { $status = 'NO LONGER IN SCHOOL'; }
         elseif ($s['action'] === 'promoted') { $status = 'PROMOTED'; }
         elseif ($s['action'] === 'retained') { $status = 'RETAINED'; }
-        elseif ($s['action'] === 'remedial') { $status = 'SUMMER REMEDIAL CLASS'; }
+        elseif ($s['action'] === 'remedial') { $status = h($cfg['actions']['remedial']); }
         else { $status = 'Incomplete grades'; }
-        echo '<tr><td class="c">' . (++$i) . '</td><td class="c">' . h($l['lrn']) . '</td><td>' . h(person_name($l)) . '</td><td class="c">' . h($l['sex']) . '</td><td class="c"><b>' . h(enrol_exited($l) ? '' : show_grade($s['ga_round'])) . '</b></td><td class="c">' . ($rank[$id] ?? '') . '</td><td class="c">' . $status . '</td><td>'
+        echo '<tr><td class="c">' . (++$i) . '</td><td class="c">' . h($l['lrn']) . '</td><td>' . h(person_name($l)) . '</td><td class="c">' . h($l['sex']) . '</td><td class="c"><b>' . h(enrol_exited($l) ? '' : show_grade($s['ga_round'])) . '</b></td><td class="c">' . ($rank[$id] ?? '') . '</td><td class="c">' . ($rankSex[$id] ?? '') . '</td><td class="c">' . $status . ($s['honor'] !== '' && !enrol_exited($l) ? '<br><b>' . h($s['honor']) . '</b>' : '') . '</td><td>'
             . h(implode(', ', array_merge($s['failed'], array_map(fn($a) => $a . ' (incomplete)', $s['incomplete'])))) . '</td></tr>';
     }
-    echo '</tbody></table><div class="legend">Promoted = no failed learning area · Summer Remedial Class = 1–2 failed · Retained = more than 2 failed (' . h($cfg['policy']) . '). Rank is based on the unrounded General Average.</div>';
+    echo '</tbody></table><div class="legend">Promoted = no failed learning area · ' . h($cfg['actions']['remedial']) . ' = up to ' . (int)$cfg['max_failed_for_remedial'] . ' failed · Retained = more failed (DepEd Order No. 8, s. 2015). Honors: DepEd Order No. 36, s. 2016. Rank is based on the unrounded General Average; ties share a rank.</div>';
     sf_signature([['Prepared by:', $sec['adviser_name'] ?? '', 'Class Adviser'], ['Approved by:', $school['head_name'], 'School Head']]);
 } else {
     /* ---- A. Bawat subject ng bawat section ---- */
@@ -83,38 +86,51 @@ if ($detailId) {
                   FROM classes c JOIN users t ON t.id = c.teacher_id JOIN schools s ON s.id = c.school_id
                   WHERE c.school_id = ? AND c.school_year = ? AND c.section_id IS NOT NULL ORDER BY c.learning_area, c.subject', [$schoolId, $sy])->fetchAll();
     usort($classes, fn($a, $b) => [grade_sort((string)$a['grade_level']), $a['section_label'], $a['learning_area']] <=> [grade_sort((string)$b['grade_level']), $b['section_label'], $b['learning_area']]);
-    echo '<table class="sf"><thead><tr><th>Grade &amp; Section</th><th>Learning Area</th><th>Teacher</th><th>Learners</th><th>With grade</th><th>MPS</th><th>Mean</th><th>Median</th><th>SD</th><th>Passed (≥' . (int)$set['passing'] . ')</th><th>% Passed</th><th>Level of Proficiency</th></tr></thead><tbody>';
+    $mpsPass = (float)$cfg['rules']['mps_pass'];
+    echo '<table class="sf"><thead><tr><th rowspan="2">Grade &amp; Section</th><th rowspan="2">Learning Area</th><th rowspan="2">Teacher</th><th rowspan="2">Learners</th><th rowspan="2">With grade</th>'
+        . '<th colspan="6">RAW SCORES</th><th colspan="4">GRADES</th></tr><tr><th>Total items</th><th>Mean</th><th>Median</th><th>SD</th><th>MPS</th><th>≥' . (int)$mpsPass . '% of items</th>'
+        . '<th>Mean grade</th><th>Passed (≥' . (int)$set['passing'] . ')</th><th>% Passed</th><th>Level of Proficiency</th></tr></thead><tbody>';
     $allGrades = [];
-    $allMps = [];
+    $sumRaw = 0.0;
+    $sumItems = 0.0;
+    $sumHit = 0;
     foreach ($classes as $c) {
         if (!isset($secById[(int)$c['section_id']])) { continue; }
         $cset = class_grading($set, $c['weights']);
         $rec = class_record($c, $cset);
+        $items = array_filter($rec['items'], fn($i) => $col === 'final' || (int)$i['term'] === $col);
+        $totalItems = (float)array_sum(array_column($items, 'max_score'));
         $vals = [];
-        $mps = [];
-        foreach ($rec['grades'] as $g) {
-            $vals[] = $col === 'final' ? $g['final'] : ($g['terms'][$col] ?? null);
-            // MPS: mean ng porsiyentong iskor bago i-transmute
-            $init = $col === 'final' ? (in_array(null, array_column($g['detail'], 'initial'), true) ? null : array_sum(array_column($g['detail'], 'initial')) / max(1, count($g['detail']))) : ($g['detail'][$col]['initial'] ?? null);
-            if ($init !== null) { $mps[] = $init; }
+        $raw = [];
+        foreach ($rec['grades'] as $lid => $g) {
+            $grade = $col === 'final' ? $g['final'] : ($g['terms'][$col] ?? null);
+            $vals[] = $grade;
+            if ($grade === null) { continue; }   // mga may kumpletong marka lang ang kasama sa MPS
+            $sum = 0.0;
+            foreach ($items as $i) { $sum += (float)($rec['scores'][$lid][(int)$i['id']] ?? 0); }
+            $raw[] = $sum;
         }
         $st = grade_stats($vals, (float)$set['passing']);
+        $mp = mps_stats($raw, $totalItems, $mpsPass);   // MPS = mean / kabuuang aytem x 100
         $allGrades = array_merge($allGrades, array_filter($vals, fn($v) => $v !== null));
-        $allMps = array_merge($allMps, $mps);
+        $sumRaw += array_sum($raw);
+        $sumItems += $totalItems * count($raw);
+        $sumHit += $mp['passed'];
         echo '<tr><td>' . h(trim(grade_label((string)$c['grade_level']) . ' - ' . $c['section_label'])) . '</td><td>' . h($c['learning_area'] ?: $c['subject']) . '</td><td>' . h($c['subject_teacher'] !== '' ? $c['subject_teacher'] : $c['teacher_name']) . '</td>'
-            . '<td class="c">' . count($vals) . '</td><td class="c">' . $st['n'] . '</td><td class="c">' . ($mps ? $f2(array_sum($mps) / count($mps)) : '') . '</td><td class="c">' . $f2($st['mean']) . '</td><td class="c">' . $f2($st['median']) . '</td><td class="c">' . $f2($st['sd']) . '</td>'
-            . '<td class="c">' . ($st['n'] ? $st['passed'] : '') . '</td><td class="c">' . ($st['n'] ? $f2($st['pass_pct']) . '%' : '') . '</td><td class="c">' . h($st['n'] ? do8_descriptor(round($st['mean']))[0] : 'No grades yet') . '</td></tr>';
+            . '<td class="c">' . count($vals) . '</td><td class="c">' . $st['n'] . '</td><td class="c">' . ($mp['n'] ? rtrim(rtrim(number_format($totalItems, 2, '.', ''), '0'), '.') : '') . '</td><td class="c">' . $f2($mp['mean']) . '</td><td class="c">' . $f2($mp['median']) . '</td><td class="c">' . $f2($mp['sd']) . '</td>'
+            . '<td class="c"><b>' . $f2($mp['mps']) . '</b></td><td class="c">' . ($mp['n'] ? $mp['passed'] : '') . '</td><td class="c">' . $f2($st['mean']) . '</td>'
+            . '<td class="c">' . ($st['n'] ? $st['passed'] : '') . '</td><td class="c">' . ($st['n'] ? $f2($st['pass_pct']) . '%' : '') . '</td><td class="c">' . h($st['n'] ? descriptor_for(round($st['mean']), $cfg['rules'])[0] : 'No grades yet') . '</td></tr>';
     }
-    if (!$classes) { echo '<tr><td colspan="12" class="c">No subjects are linked to sections yet.</td></tr>'; }
+    if (!$classes) { echo '<tr><td colspan="15" class="c">No subjects are linked to sections yet.</td></tr>'; }
     $st = grade_stats($allGrades, (float)$set['passing']);
-    echo '<tr class="total"><td colspan="3">SCHOOL TOTAL</td><td class="c"></td><td class="c">' . $st['n'] . '</td><td class="c">' . ($allMps ? $f2(array_sum($allMps) / count($allMps)) : '') . '</td><td class="c">' . $f2($st['mean']) . '</td><td class="c">' . $f2($st['median']) . '</td><td class="c">' . $f2($st['sd']) . '</td><td class="c">' . ($st['n'] ? $st['passed'] : '')
-        . '</td><td class="c">' . ($st['n'] ? $f2($st['pass_pct']) . '%' : '') . '</td><td class="c">' . h($st['n'] ? do8_descriptor(round($st['mean']))[0] : '') . '</td></tr>';
+    echo '<tr class="total"><td colspan="4">SCHOOL TOTAL</td><td class="c">' . $st['n'] . '</td><td colspan="4"></td><td class="c">' . ($sumItems > 0 ? $f2($sumRaw / $sumItems * 100) : '') . '</td><td class="c">' . ($sumItems > 0 ? $sumHit : '') . '</td><td class="c">' . $f2($st['mean']) . '</td><td class="c">' . ($st['n'] ? $st['passed'] : '')
+        . '</td><td class="c">' . ($st['n'] ? $f2($st['pass_pct']) . '%' : '') . '</td><td class="c">' . h($st['n'] ? descriptor_for(round($st['mean']), $cfg['rules'])[0] : '') . '</td></tr>';
     echo '</tbody></table>';
-    echo '<div class="legend">MPS = mean percentage score (initial grade before transmutation) · Mean, Median, SD = based on transmuted grades · Level of Proficiency (DepEd Order 8, s. 2015): Outstanding 90–100, Very Satisfactory 85–89, Satisfactory 80–84, Fairly Satisfactory 75–79, Did Not Meet Expectations below 75.</div>';
+    echo '<div class="legend">MPS = mean raw score ÷ total number of items × 100 · Mean, Median, SD = of raw scores · Level of Proficiency: ' . h(implode(', ', array_map(fn($d) => $d[2] . ' ' . $d[0] . '–' . $d[1], $cfg['rules']['descriptors']))) . '.</div>';
 
     /* ---- B. Kalagayan ng bawat section ---- */
     echo '<h1 class="sf-title" style="margin-top:6mm">GENERAL AVERAGE AND STATUS PER SECTION</h1><p class="sf-sub">End of school year status based on final grades</p>';
-    echo '<table class="sf"><thead><tr><th>Grade &amp; Section</th><th>Adviser</th><th>Male</th><th>Female</th><th>Total</th><th>Mean General Average</th><th>Promoted</th><th>Summer Remedial</th><th>Retained</th><th>Transferred Out / Dropped</th><th>Incomplete grades</th><th class="no-print"></th></tr></thead><tbody>';
+    echo '<table class="sf"><thead><tr><th>Grade &amp; Section</th><th>Adviser</th><th>Male</th><th>Female</th><th>Total</th><th>Mean General Average</th><th>Promoted</th><th>' . h(ucwords(strtolower($cfg['actions']['remedial']))) . '</th><th>Retained</th><th>Transferred Out / Dropped</th><th>Incomplete grades</th><th class="no-print"></th></tr></thead><tbody>';
     $tot = array_fill(0, 9, 0);
     $allGa = [];
     foreach ($sections as $sec) {

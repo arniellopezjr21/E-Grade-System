@@ -88,28 +88,30 @@ if ($type === 'sheet') {
 } else {
     $finals = [];
     foreach ($rec['learners'] as $l) { $finals[(int)$l['id']] = $rec['grades'][(int)$l['id']]['final']; }
-    $rank = rank_grades($finals);
-    $show = function (?int $g) use ($letters): string { if ($g === null) { return ''; } return $letters ? do8_descriptor($g)[1] : (string)$g; };
+    $tie = grading_rules()['rank_tie'];
+    $rank = rank_grades($finals, $tie);
+    $rankSex = rank_within($finals, array_column($rec['learners'], 'sex', 'id'), $tie);
+    $show = function (?int $g) use ($letters): string { if ($g === null) { return ''; } return $letters ? descriptor_for($g, grading_rules())[1] : (string)$g; };
     sf_title_block('SUMMARY OF GRADES PER TERM WITH RANKING', weights_label($set) . ($letters ? ' · letter grades' : ''), $pairs);
     echo '<table class="sf"><thead><tr><th style="width:8mm">#</th><th>LEARNER\'S NAME</th>';
     foreach ($set['terms'] as $label) { echo '<th style="width:24mm">' . h($label) . '</th>'; }
-    echo '<th style="width:26mm">Final Average</th><th style="width:16mm">Rank</th><th style="width:40mm">Remarks</th></tr></thead><tbody>';
+    echo '<th style="width:26mm">Final Average</th><th style="width:16mm">Rank</th><th style="width:20mm">Rank (by sex)</th><th style="width:40mm">Remarks</th></tr></thead><tbody>';
     foreach ($groups as $gname => $list) {
         if (!$list) { continue; }
-        echo '<tr class="grp"><td colspan="' . (5 + count($set['terms'])) . '">' . $gname . '</td></tr>';
+        echo '<tr class="grp"><td colspan="' . (6 + count($set['terms'])) . '">' . $gname . '</td></tr>';
         foreach ($list as $i => $l) {
             $lid = (int)$l['id'];
             $g = $rec['grades'][$lid];
             echo '<tr><td class="c">' . ($i + 1) . '</td><td>' . h(person_name($l)) . '</td>';
             foreach ($g['terms'] as $t => $tg) { echo '<td class="c">' . h($show($tg)) . (in_array((int)$t, $g['overridden'], true) ? '*' : '') . '</td>'; }
-            echo '<td class="c"><b>' . h($show($g['final'])) . '</b></td><td class="c">' . ($rank[$lid] ?? '') . '</td><td>' . h($g['final'] === null ? '' : $g['remarks'] . ($isK12 ? ' · ' . do8_descriptor($g['final'])[0] : '')) . '</td></tr>';
+            echo '<td class="c"><b>' . h($show($g['final'])) . '</b></td><td class="c">' . ($rank[$lid] ?? '') . '</td><td class="c">' . ($rankSex[$lid] ?? '') . '</td><td>' . h($g['final'] === null ? '' : $g['remarks'] . ($isK12 ? ' · ' . descriptor_for($g['final'], grading_rules())[0] : '')) . '</td></tr>';
         }
     }
     $done = array_filter($finals, fn($f) => $f !== null);
     echo '</tbody></table><div class="legend">Learners with complete grades: ' . count($done) . ' of ' . count($finals)
         . ($done ? ' · Class average: ' . number_format(array_sum($done) / count($done), 2) . ' · Passed: ' . count(array_filter($done, fn($f) => $f >= $set['passing'])) : '')
-        . ' · Rank is based on the Final Average; tied learners share a rank · * = manually entered grade'
-        . ($letters ? '<br>O = Outstanding (90–100) · VS = Very Satisfactory (85–89) · S = Satisfactory (80–84) · FS = Fairly Satisfactory (75–79) · DNME = Did Not Meet Expectations (below 75)' : '') . '</div>';
+        . ' · Rank is based on the Final Average; tied learners share a rank (' . ($tie === 'dense' ? '1, 1, 2' : '1, 1, 3') . ') · * = manually entered grade'
+        . ($letters ? '<br>' . h(implode(' · ', array_map(fn($d) => $d[3] . ' = ' . $d[2] . ' (' . $d[0] . '–' . $d[1] . ')', grading_rules()['descriptors']))) : '') . '</div>';
 }
 $sig = [];
 foreach (class_signatories($class) as [$role, $name]) { $sig[] = [$role . ':', $name, 'Signature over Printed Name']; }

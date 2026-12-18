@@ -78,7 +78,7 @@ function validate_enrolment(string $status, ?string $date, string $remarks, arra
     }
     $d = valid_date($date);
     $isEntry = in_array($status, ['transferred_in', 'late_enrolee'], true);
-    $isExit = in_array($status, ['transferred_out', 'dropped'], true);
+    $isExit = in_array($status, ['transferred_out', 'dropped', 'nls'], true);
     if (($isEntry || $isExit) && !$d) {
         $err['effective_date'] = 'Ilagay ang petsa kung kailan ito nagkabisa.';
     } elseif ($d && ($d < $syInfo['start'] || $d > $syInfo['end'])) {
@@ -87,7 +87,7 @@ function validate_enrolment(string $status, ?string $date, string $remarks, arra
         $err['effective_date'] = 'Hindi puwedeng mas maaga sa petsa ng pag-enrol (' . fmt_date($dateEnrolled) . ').';
     }
     if ($isExit && trim($remarks) === '') {
-        $err['remarks'] = $status === 'dropped' ? 'Ilagay ang dahilan ng pag-drop.' : 'Ilagay ang paaralang lilipatan.';
+        $err['remarks'] = $status === 'dropped' ? 'Ilagay ang dahilan ng pag-drop.' : ($status === 'nls' ? 'Ilagay ang dahilan.' : 'Ilagay ang paaralang lilipatan.');
     }
     return [['status' => $status, 'date' => $d, 'remarks' => mb_substr(trim($remarks), 0, 255),
         'entry_code' => $isEntry ? $codes[$status][1] : null], $err];

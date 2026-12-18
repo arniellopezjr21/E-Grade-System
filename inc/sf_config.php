@@ -1,7 +1,7 @@
 <?php
 /**
  * Mga label at patakaran ng School Forms. DITO LANG babaguhin kapag may bagong DepEd Order.
- * Kasalukuyang batayan: DepEd Order No. 015, s. 2026 (SY 2026-2027, tatlong term).
+ * Tatlong term (SY 2026-2027). Ang mga threshold ay nasa settings table na grading_rules (default: DepEd Order No. 8, s. 2015).
  */
 return [
     'policy' => 'DepEd Order No. 015, s. 2026',
@@ -10,22 +10,22 @@ return [
     'terms' => [1 => 'Term 1', 2 => 'Term 2', 3 => 'Term 3'],
     'term_heading' => 'Term',
 
-    // Antas ng kahusayan: [pinakamababa, pinakamataas, label]
+    // Antas ng kahusayan (DepEd Order No. 8, s. 2015): [pinakamababa, pinakamataas, label]
     'descriptors' => [
-        [90, 100, 'Advancing'],
-        [80, 89, 'Benchmarking'],
-        [75, 79, 'Connecting'],
-        [65, 74, 'Developing'],
-        [0, 64, 'Emerging'],
+        [90, 100, 'Outstanding'],
+        [85, 89, 'Very Satisfactory'],
+        [80, 84, 'Satisfactory'],
+        [75, 79, 'Fairly Satisfactory'],
+        [0, 74, 'Did Not Meet Expectations'],
     ],
     'passing' => 75,
 
     // Promotion: pasado lahat = promoted; bagsak hanggang 2 = remedial; higit 2 = retained
-    'actions' => ['promoted' => 'PROMOTED', 'remedial' => 'SUMMER REMEDIAL CLASS', 'retained' => 'RETAINED'],
+    'actions' => ['promoted' => 'PROMOTED', 'remedial' => 'CONDITIONAL', 'retained' => 'RETAINED'],
     'max_failed_for_remedial' => 2,
 
-    // Academic Excellence: General Average 90 pataas at walang Final Grade na mas mababa sa 80
-    'excellence' => ['min_average' => 90, 'min_final' => 80, 'label' => 'Academic Excellence'],
+    // Ang passing, descriptors, actions, promotion at honors sa itaas ay default lang ng file na ito:
+    // pinapalitan ng sf_config() ng mga halaga mula sa settings table na grading_rules (tingnan ang rule_defaults() sa inc/grading.php).
 
     // Learning areas kada grade level. 'components' = mga bahagi na ina-average (hal. MAPEH).
     'learning_areas' => [
@@ -71,6 +71,7 @@ return [
         'late_enrolee' => ['Late Enrolee', 'LE'],
         'transferred_out' => ['Transferred Out', 'T/O'],
         'dropped' => ['Dropped', 'DRP'],
+        'nls' => ['No Longer in School', 'NLS'],
     ],
 
     // SF3: code ng nawala o nasirang aklat

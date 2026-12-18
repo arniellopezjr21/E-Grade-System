@@ -59,7 +59,7 @@ function nav_items(?array $u): array
             $tools['users.php'] = ['Mga User', 'user'];
         }
         if (is_file(dirname(__DIR__) . '/recycle.php') && (is_admin($u) || is_school_head($u) || user_has_k12($u))) { $tools['recycle.php'] = ['Recycle Bin', 'trash']; }
-        if (is_admin($u)) { $tools['backup.php'] = ['Backup', 'download']; $tools['migrate.php'] = ['Database', 'db']; }
+        if (is_admin($u)) { $tools['rules.php'] = ['Mga Patakaran', 'check']; $tools['backup.php'] = ['Backup', 'download']; $tools['migrate.php'] = ['Database', 'db']; }
     }
     return [$main, $tools];
 }

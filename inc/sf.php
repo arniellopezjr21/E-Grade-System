@@ -5,7 +5,18 @@ declare(strict_types=1);
 function sf_config(): array
 {
     static $c = null;
-    return $c ??= require __DIR__ . '/sf_config.php';
+    if ($c === null) {
+        $c = require __DIR__ . '/sf_config.php';
+        // Ang mga threshold ay galing sa iisang settings table (grading_rules); ang file ay para sa mga label at listahan lang
+        $r = grading_rules();
+        $c['rules'] = $r;
+        $c['passing'] = $r['passing'];
+        $c['policy'] = $r['policy'];
+        $c['descriptors'] = array_map(fn($d) => [$d[0], $d[1], $d[2]], $r['descriptors']);
+        $c['actions'] = $r['actions'];
+        $c['max_failed_for_remedial'] = $r['max_failed_for_remedial'];
+    }
+    return $c;
 }
 
 function sf_band(string $grade): string
@@ -219,7 +230,7 @@ function section_learners(int $sectionId): array
 
 function enrol_exited(array $e): bool
 {
-    return in_array($e['status'], ['transferred_out', 'dropped'], true);
+    return in_array($e['status'], ['transferred_out', 'dropped', 'nls'], true);
 }
 
 /** Kabilang ba ang learner sa klase sa petsang ito? */
@@ -343,7 +354,7 @@ function sync_class_with_section(int $classId, int $sectionId): array
 {
     $students = q("SELECT st.id, st.last_name, st.first_name, st.middle_name, st.sex
                    FROM enrolments e JOIN students st ON st.id = e.student_id
-                   WHERE e.section_id = ? AND e.status NOT IN ('transferred_out','dropped')", [$sectionId])->fetchAll();
+                   WHERE e.section_id = ? AND e.status NOT IN ('transferred_out','dropped','nls')", [$sectionId])->fetchAll();
     $existing = q('SELECT id, student_id, last_name, first_name FROM learners WHERE class_id = ?', [$classId])->fetchAll();
     $byStudent = [];
     $byName = [];

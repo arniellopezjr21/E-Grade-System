@@ -109,10 +109,12 @@ function average_grade(array $parts): ?int
 }
 
 /**
- * Ranggo mula sa pinakamataas: magkapareho ang marka = magkapareho ang ranggo, at nilalaktawan ang kasunod (1, 2, 2, 4).
+ * Ranggo mula sa pinakamataas. Magkapareho ang marka = magkapareho ang ranggo.
+ * $mode 'skip' (default): nilalaktawan ang kasunod (1, 1, 3). $mode 'dense': hindi nilalaktawan (1, 1, 2).
+ * Batayan: walang DepEd Order na nagtatakda ng paraan sa tabla; setting ito (rank_tie) ayon sa bilin ng may-ari.
  * $grades: id => marka (ang null ay walang ranggo). Ibinabalik: id => ranggo.
  */
-function rank_grades(array $grades): array
+function rank_grades(array $grades, string $mode = 'skip'): array
 {
     $vals = array_filter($grades, fn($g) => $g !== null);
     arsort($vals);
@@ -123,7 +125,7 @@ function rank_grades(array $grades): array
     foreach ($vals as $id => $g) {
         $pos++;
         if ($prev === null || abs($g - $prev) > 1e-9) {
-            $cur = $pos;
+            $cur = $mode === 'dense' ? $cur + 1 : $pos;
             $prev = $g;
         }
         $rank[$id] = $cur;
@@ -131,15 +133,20 @@ function rank_grades(array $grades): array
     return $rank;
 }
 
-/** Antas ng kahusayan ayon sa DepEd Order No. 8, s. 2015: [paglalarawan, daglat]. */
+/** Ranggo sa loob ng bawat pangkat (hal. kada kasarian). $groupOf: id => pangkat. Ibinabalik: id => ranggo sa pangkat niya. */
+function rank_within(array $grades, array $groupOf, string $mode = 'skip'): array
+{
+    $by = [];
+    foreach ($grades as $id => $g) { $by[$groupOf[$id] ?? ''][$id] = $g; }
+    $out = [];
+    foreach ($by as $list) { $out += rank_grades($list, $mode); }
+    return $out;
+}
+
+/** Antas ng kahusayan ayon sa DepEd Order No. 8, s. 2015 (default na talahanayan): [paglalarawan, daglat]. */
 function do8_descriptor(?float $grade): array
 {
-    if ($grade === null) { return ['', '']; }
-    if ($grade >= 90) { return ['Outstanding', 'O']; }
-    if ($grade >= 85) { return ['Very Satisfactory', 'VS']; }
-    if ($grade >= 80) { return ['Satisfactory', 'S']; }
-    if ($grade >= 75) { return ['Fairly Satisfactory', 'FS']; }
-    return ['Did Not Meet Expectations', 'DNME'];
+    return descriptor_for($grade, rule_defaults());
 }
 
 /** Transmutation table ng DepEd (initial grade 60 = 75). */
@@ -174,9 +181,9 @@ function grade_from_totals(array $tot, array $set, array $overrides = []): array
                 $detail[$t][$c] = null;
                 continue;
             }
-            $pct = $x['score'] / $x['max'] * 100;   // PS = kabuuang iskor / kabuuang HPS x 100
+            $pct = percentage_score((float)$x['score'], (float)$x['max']);   // DO 8 s.2015: PS = kabuuang iskor / kabuuang HPS x 100
             $detail[$t][$c] = $pct;
-            $detail[$t]['ws'][$c] = $pct * $set['weights'][$c] / 100;   // WS = PS x bigat
+            $detail[$t]['ws'][$c] = weighted_score($pct, (float)$set['weights'][$c]);   // DO 8 s.2015: WS = PS x bigat
             $sum += $pct * $set['weights'][$c];
             $wsum += $set['weights'][$c];
             $n += (int)$x['n'];
@@ -199,10 +206,7 @@ function grade_from_totals(array $tot, array $set, array $overrides = []): array
             $overridden[] = (int)$t;
         }
     }
-    $final = null;
-    if (!in_array(null, $terms, true) && $terms) {
-        $final = (int)round(array_sum($terms) / count($terms));
-    }
+    $final = final_grade($terms);   // DO 8 s.2015: average ng mga marka kada term, bilog sa buong numero
     return ['terms' => $terms, 'final' => $final, 'detail' => $detail, 'auto' => $auto, 'overridden' => $overridden];
 }
 
@@ -261,4 +265,232 @@ function grade_stats(array $values, float $pass = 75.0): array
     $var = array_sum(array_map(fn($x) => ($x - $mean) ** 2, $v)) / $n;
     $passed = count(array_filter($v, fn($x) => $x >= $pass));
     return ['n' => $n, 'mean' => $mean, 'median' => $median, 'sd' => sqrt($var), 'passed' => $passed, 'pass_pct' => $passed / $n * 100];
+}
+
+
+/* =====================================================================================================
+ * MGA PATAKARAN (rules). Lahat ng threshold ay nasa iisang settings table (grading_rules) at may default dito.
+ * Ang bawat function ay walang database para masubok nang mag-isa (tests/grading_test.php).
+ * ===================================================================================================== */
+
+/** Default ng lahat ng threshold. Napapalitan sa "Mga Patakaran" (rules.php) at iniimbak sa table na grading_rules. */
+function rule_defaults(): array
+{
+    return [
+        // Pangalan ng patakarang nakalimbag sa ilalim ng pamagat ng mga School Form
+        'policy' => 'DepEd Order No. 8, s. 2015',
+        // DepEd Order No. 8, s. 2015: pasado ang 75 pataas
+        'passing' => 75,
+        // DepEd Order No. 8, s. 2015, talahanayan ng descriptor: [pinakamababa, pinakamataas, label, daglat]
+        'descriptors' => [[90, 100, 'Outstanding', 'O'], [85, 89, 'Very Satisfactory', 'VS'], [80, 84, 'Satisfactory', 'S'],
+            [75, 79, 'Fairly Satisfactory', 'FS'], [0, 74, 'Did Not Meet Expectations', 'DNME']],
+        // DepEd Order No. 8, s. 2015 (promotion and retention): pasado lahat = promoted; bagsak sa hanggang 2 = remedial; 3 pataas = retained
+        'max_failed_for_remedial' => 2,
+        'actions' => ['promoted' => 'PROMOTED', 'remedial' => 'CONDITIONAL', 'retained' => 'RETAINED'],
+        // DepEd Order No. 36, s. 2016 (Academic Excellence Award): [pinakamababa, pinakamataas, label], mula sa General Average
+        'honors' => [[98, 100, 'With Highest Honors'], [95, 97, 'With High Honors'], [90, 94, 'With Honors']],
+        // Pinakamababang Final Grade sa bawat learning area para maging karapat-dapat. Bilin ng may-ari (default 85); 0 = walang ganitong kondisyon.
+        'honors_min_subject' => 85,
+        // Tabla sa ranggo: 'skip' = 1,1,3 ; 'dense' = 1,1,2
+        'rank_tie' => 'skip',
+        // School Form 2 (DepEd Order No. 4, s. 2014), guideline ng form: i-flag ang 5 magkakasunod na araw na absent
+        'sf2_consecutive_absences' => 5,
+        // MPS: ilang porsiyento ng kabuuang aytem ang itinuturing na pumasa
+        'mps_pass' => 75,
+        // Phil-IRI (DepEd Order No. 14, s. 2018; Phil-IRI Manual 2018): pinakamababang % para sa bawat antas
+        'philiri' => ['word_independent' => 97, 'word_instructional' => 90, 'comp_independent' => 80, 'comp_instructional' => 59],
+    ];
+}
+
+/** Pinagsasama ang default at ang mga nakaimbak na halaga; itinatapon ang maling hugis para hindi masira ang computation. */
+function rules_merge(array $stored): array
+{
+    $r = rule_defaults();
+    foreach (['passing', 'max_failed_for_remedial', 'honors_min_subject', 'sf2_consecutive_absences', 'mps_pass'] as $k) {
+        if (isset($stored[$k]) && is_numeric($stored[$k]) && $stored[$k] >= 0 && $stored[$k] <= 100) { $r[$k] = (int)$stored[$k]; }
+    }
+    if (is_string($stored['policy'] ?? null) && trim($stored['policy']) !== '') { $r['policy'] = mb_substr(trim($stored['policy']), 0, 80); }
+    if (in_array($stored['rank_tie'] ?? '', ['skip', 'dense'], true)) { $r['rank_tie'] = $stored['rank_tie']; }
+    foreach (['descriptors' => 3, 'honors' => 3] as $k => $min) {
+        $rows = [];
+        foreach ((array)($stored[$k] ?? []) as $row) {
+            if (is_array($row) && count($row) >= $min && is_numeric($row[0]) && is_numeric($row[1]) && $row[0] <= $row[1] && trim((string)$row[2]) !== '') {
+                $rows[] = [(int)$row[0], (int)$row[1], trim((string)$row[2]), trim((string)($row[3] ?? ''))];
+            }
+        }
+        if ($rows) {
+            usort($rows, fn($a, $b) => $b[0] <=> $a[0]);
+            $r[$k] = $k === 'honors' ? array_map(fn($x) => array_slice($x, 0, 3), $rows) : $rows;
+        }
+    }
+    foreach (array_keys($r['actions']) as $k) {
+        if (isset($stored['actions'][$k]) && trim((string)$stored['actions'][$k]) !== '') { $r['actions'][$k] = trim((string)$stored['actions'][$k]); }
+    }
+    foreach (array_keys($r['philiri']) as $k) {
+        if (isset($stored['philiri'][$k]) && is_numeric($stored['philiri'][$k])) { $r['philiri'][$k] = (float)$stored['philiri'][$k]; }
+    }
+    return $r;
+}
+
+/** Mga patakarang umiiral: default + laman ng table na grading_rules. Kapag wala pa ang table, default lang. */
+function grading_rules(bool $fresh = false): array
+{
+    static $cache = null;
+    if ($cache !== null && !$fresh) { return $cache; }
+    $stored = [];
+    try {
+        foreach (q('SELECT name, value FROM grading_rules') as $row) { $stored[$row['name']] = json_decode((string)$row['value'], true); }
+    } catch (Throwable $e) {
+        $stored = [];
+    }
+    return $cache = rules_merge($stored);
+}
+
+/** DepEd Order No. 8, s. 2015: Percentage Score = kabuuang iskor / kabuuang Highest Possible Score x 100. Null kapag walang HPS. */
+function percentage_score(float $sumScores, float $sumHps): ?float
+{
+    return $sumHps > 0 ? $sumScores / $sumHps * 100 : null;
+}
+
+/** DepEd Order No. 8, s. 2015: Weighted Score = Percentage Score x bigat ng bahagi (%). */
+function weighted_score(float $ps, float $weightPct): float
+{
+    return $ps * $weightPct / 100;
+}
+
+/** DepEd Order No. 8, s. 2015: Initial Grade = WS ng Written Work + WS ng Performance Task + WS ng Quarterly Assessment. */
+function initial_grade(array $ws): float
+{
+    return (float)array_sum($ws);
+}
+
+/** DepEd Order No. 8, s. 2015: Final Grade ng learning area = average ng mga marka kada term, bilog sa buong numero. Null kapag may kulang na term. */
+function final_grade(array $termGrades): ?int
+{
+    if (!$termGrades || in_array(null, $termGrades, true)) { return null; }
+    return (int)round(array_sum($termGrades) / count($termGrades));
+}
+
+/** DepEd Order No. 8, s. 2015: General Average = average ng Final Grade ng lahat ng learning area, bilog sa buong numero. Iisang learning area ang MAPEH. */
+function general_average(array $finals): ?int
+{
+    return final_grade($finals);
+}
+
+/** Descriptor ng isang marka ayon sa talahanayan sa settings (default: DepEd Order No. 8, s. 2015). Ibinabalik: [label, daglat]. */
+function descriptor_for(?float $grade, array $rules): array
+{
+    if ($grade === null) { return ['', '']; }
+    $g = (int)round($grade);
+    foreach ($rules['descriptors'] as $d) {
+        if ($g >= $d[0] && $g <= $d[1]) { return [$d[2], $d[3] ?? '']; }
+    }
+    return ['', ''];
+}
+
+/**
+ * DepEd Order No. 8, s. 2015 (promotion and retention): Final Grade na 75 pataas sa lahat = 'promoted';
+ * bagsak sa hindi hihigit sa 2 learning area = 'remedial' (conditional, para sa remediation); 3 pataas = 'retained'.
+ * Null kapag may learning area na wala pang Final Grade.
+ */
+function promotion_status(array $finals, array $rules): ?string
+{
+    if (!$finals || in_array(null, $finals, true)) { return null; }
+    $failed = count(array_filter($finals, fn($f) => $f < $rules['passing']));
+    return $failed === 0 ? 'promoted' : ($failed <= $rules['max_failed_for_remedial'] ? 'remedial' : 'retained');
+}
+
+/**
+ * DepEd Order No. 36, s. 2016 (Academic Excellence Award): With Honors 90-94, With High Honors 95-97, With Highest Honors 98-100,
+ * batay sa General Average. Dagdag na kondisyon mula sa settings: walang Final Grade na mas mababa sa honors_min_subject.
+ * Ibinabalik ang label, o '' kapag walang karangalan.
+ */
+function honors_for(?int $generalAverage, array $finals, array $rules): string
+{
+    if ($generalAverage === null || !$finals || in_array(null, $finals, true)) { return ''; }
+    if ($rules['honors_min_subject'] > 0 && min($finals) < $rules['honors_min_subject']) { return ''; }
+    foreach ($rules['honors'] as [$lo, $hi, $label]) {
+        if ($generalAverage >= $lo && $generalAverage <= $hi) { return $label; }
+    }
+    return '';
+}
+
+/** School Form 2 (DepEd Order No. 4, s. 2014): Average Daily Attendance = kabuuan ng pumasok kada araw / bilang ng school days. */
+function sf2_ada(array $dailyPresent, int $schoolDays): ?float
+{
+    return $schoolDays > 0 ? array_sum($dailyPresent) / $schoolDays : null;
+}
+
+/** School Form 2: Percentage of Enrolment = registered learners sa dulo ng buwan / enrolment as of 1st Friday ng school year x 100. */
+function sf2_pct_enrolment(int $registered, int $enrolFirstFriday): ?float
+{
+    return $enrolFirstFriday > 0 ? $registered / $enrolFirstFriday * 100 : null;
+}
+
+/** School Form 2: Percentage of Attendance for the month = Average Daily Attendance / registered learners x 100. */
+function sf2_pct_attendance(?float $ada, int $registered): ?float
+{
+    return $ada !== null && $registered > 0 ? $ada / $registered * 100 : null;
+}
+
+/**
+ * School Form 2: may N magkakasunod na school day na absent? $absentByDay: listahan ng true/false ayon sa pagkakasunod ng school days.
+ * Ibinabalik ang pinakamahabang sunod-sunod na absent.
+ */
+function longest_absence_run(array $absentByDay): int
+{
+    $run = 0;
+    $max = 0;
+    foreach ($absentByDay as $a) {
+        $run = $a ? $run + 1 : 0;
+        $max = max($max, $run);
+    }
+    return $max;
+}
+
+/** School Form 8: Body Mass Index = timbang (kg) / tangkad (m) squared. Ang kategorya ay mula sa WHO Growth Reference 2007 (inc/who.php, inc/who_data.php). */
+function bmi_value(float $kg, float $m): ?float
+{
+    return $m > 0 ? $kg / ($m * $m) : null;
+}
+
+/**
+ * Mean Percentage Score = mean ng raw score / kabuuang bilang ng aytem x 100. (Walang DepEd Order na binabanggit dito; karaniwang formula ng NAT at mga division.)
+ * $rawTotals: raw score ng bawat learner. Ibinabalik din ang mean, median, SD (population) at ilan ang umabot sa $passPct ng kabuuang aytem.
+ */
+function mps_stats(array $rawTotals, float $totalItems, float $passPct = 75.0): array
+{
+    $v = array_values(array_map('floatval', array_filter($rawTotals, fn($x) => $x !== null && $x !== '')));
+    $n = count($v);
+    if ($n === 0 || $totalItems <= 0) {
+        return ['n' => 0, 'mean' => null, 'median' => null, 'sd' => null, 'mps' => null, 'passed' => 0, 'pass_pct' => null];
+    }
+    $st = grade_stats($v, $totalItems * $passPct / 100);
+    return ['n' => $n, 'mean' => $st['mean'], 'median' => $st['median'], 'sd' => $st['sd'], 'mps' => $st['mean'] / $totalItems * 100, 'passed' => $st['passed'], 'pass_pct' => $st['pass_pct']];
+}
+
+/**
+ * Phil-IRI (DepEd Order No. 14, s. 2018; Phil-IRI Manual 2018). Antas sa pagbasa ng salita at sa pag-unawa:
+ * Word Reading: 97-100% Independent, 90-96% Instructional, 89% pababa Frustration.
+ * Comprehension: 80-100% Independent, 59-79% Instructional, 58% pababa Frustration.
+ * Kabuuang antas: Independent kapag parehong Independent; Frustration kapag alinman ay Frustration; kung hindi, Instructional.
+ */
+function philiri_level(?float $wordPct, ?float $compPct, array $rules): string
+{
+    if ($wordPct === null || $compPct === null) { return ''; }
+    $p = $rules['philiri'];
+    $w = $wordPct >= $p['word_independent'] ? 2 : ($wordPct >= $p['word_instructional'] ? 1 : 0);
+    $c = $compPct >= $p['comp_independent'] ? 2 : ($compPct >= $p['comp_instructional'] ? 1 : 0);
+    return ['Frustration', 'Instructional', 'Independent'][min($w, $c)];
+}
+
+/** School Form 9 (DepEd Order No. 8, s. 2015), Observed Values: AO Always, SO Sometimes, RO Rarely, NO Not Observed; isang marka kada term. */
+function value_marks(): array
+{
+    return ['AO' => 'Always Observed', 'SO' => 'Sometimes Observed', 'RO' => 'Rarely Observed', 'NO' => 'Not Observed'];
+}
+
+function valid_value_mark(string $mark): bool
+{
+    return isset(value_marks()[strtoupper(trim($mark))]);
 }

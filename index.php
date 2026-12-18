@@ -15,7 +15,7 @@ $enr = ['M' => 0, 'F' => 0];
 if ($sections) {
     $ids = array_map(fn($s) => (int)$s['id'], $sections);
     foreach (q("SELECT st.sex, COUNT(*) AS n FROM enrolments e JOIN students st ON st.id = e.student_id
-                WHERE e.section_id IN (" . in_marks($ids) . ") AND e.status NOT IN ('transferred_out','dropped') GROUP BY st.sex", $ids) as $r) { $enr[$r['sex']] = (int)$r['n']; }
+                WHERE e.section_id IN (" . in_marks($ids) . ") AND e.status NOT IN ('transferred_out','dropped','nls') GROUP BY st.sex", $ids) as $r) { $enr[$r['sex']] = (int)$r['n']; }
 }
 $stats = user_has_k12($u) ? [['Kabuuang naka-enrol', $enr['M'] + $enr['F'], 'green'], ['Lalaki', $enr['M'], 'blue'], ['Babae', $enr['F'], 'pink']] : [];
 hero($roleLabel, 'Magandang araw, ' . $u['full_name'], $u['school_name'] ?: 'Lahat ng paaralan',

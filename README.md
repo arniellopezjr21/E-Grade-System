@@ -67,7 +67,11 @@ Paaralan → Section → Learners + Subjects → Class Record kada subject kada 
 
 PS = kabuuang iskor ÷ kabuuang HPS × 100 · WS = PS × bigat · Initial Grade = kabuuan ng WS · Transmuted Grade = talahanayan ng DepEd (`transmute()`). MAPEH = average ng mga bahagi (`average_grade()`). Ranggo: `rank_grades()` (magkapareho ang ranggo ng magkatabla). Ang bigat ng subject (`classes.weights`) ang ginagamit kung mayroon; kung wala, ang default ng paaralan. Ang manual na marka ay nasa `grade_overrides` at ginagamit din ng School Forms.
 
-Paalala sa patakaran: ang **mga School Form** ay gumagamit pa rin ng mga descriptor ng DO 015 s.2026; ang **Consolidator** at ang letra sa Summary of Grades ay gumagamit ng antas ng DO 8 s.2015 (Outstanding, Very Satisfactory, Satisfactory, Fairly Satisfactory, Did Not Meet Expectations).
+### Mga Patakaran sa Grading (`rules.php`, SuperAdmin lang)
+
+Lahat ng threshold ay nasa iisang settings table na `grading_rules` at binabago sa **Mga Patakaran** sa menu: passing grade, descriptor ng marka, bilang ng bagsak para sa remedial at mga label ng Action Taken, honors (at pinakamababang marka kada subject), paraan sa tabla ng ranggo (1,1,3 o 1,1,2), ilang magkakasunod na absent ang ifa-flag sa SF2, MPS passing %, at mga antas ng Phil-IRI. Ang default ay DepEd Order No. 8, s. 2015 (descriptor at promotion) at No. 36, s. 2016 (honors). May "Ibalik sa default". Ang Class Record, Consolidator at lahat ng School Form ay kumukuha rito, kaya iisa ang resulta.
+
+Mga test na kinuwenta nang mano-mano: `php tests/grading_test.php` (walang database na kailangan).
 
 ### Kaligtasan ng datos
 
@@ -84,6 +88,7 @@ Paalala sa patakaran: ang **mga School Form** ay gumagamit pa rin ng mga descrip
 | `004_section_workflow.sql` | `sections.created_by` |
 | `005_data_safety.sql` | mga table na `recycle_bin` at `backups` |
 | `006_learner_records.sql` | mga table na `behavior_logs` at `reading_records` |
+| `007_grading_rules.sql` | table na `grading_rules`; dagdag na status ng enrolment na `nls` (No Longer in School) |
 
 Walang binubura ang alinman sa mga ito.
 
@@ -102,12 +107,13 @@ Ang mga lumang klase na hindi naka-link sa section ay gumagana pa rin gaya ng da
 
 ## Mga patakarang sinusunod
 
-**K-12: DepEd Order No. 015, s. 2026** (simula SY 2026-2027)
+**K-12** (ang mga numero sa ibaba ay default; nababago sa **Mga Patakaran**)
 
 - Tatlong term. Final Grade = average ng tatlong term.
-- Descriptor: Advancing 90-100, Benchmarking 80-89, Connecting 75-79, Developing 65-74, Emerging below 65.
+- Descriptor (DepEd Order No. 8, s. 2015): Outstanding 90-100, Very Satisfactory 85-89, Satisfactory 80-84, Fairly Satisfactory 75-79, Did Not Meet Expectations below 75.
 - Pasado ang Final Grade na 75 pataas.
-- Academic Excellence: General Average 90 pataas at walang Final Grade na mas mababa sa 80.
+- Promotion: pasado lahat = PROMOTED; 1-2 bagsak = CONDITIONAL (remedial); 3 pataas = RETAINED.
+- Honors (DepEd Order No. 36, s. 2016): With Honors 90-94, With High Honors 95-97, With Highest Honors 98-100, at walang Final Grade na mas mababa sa 85 (patakaran ng paaralan, nababago).
 - Promotion: pasado sa lahat = Promoted; bagsak sa 1 o 2 = Summer Remedial Class; bagsak sa higit sa 2 = Retained.
 - MAPEH: average ng mga bahagi nito; pasado kapag 75 ang average.
 

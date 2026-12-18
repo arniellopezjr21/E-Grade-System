@@ -266,14 +266,14 @@ $has('SF4 xlsx kabuuan', $sf4x, 'TOTAL 18 20 38 19.14 19.05 38.19');
 // SF5, Grade 7
 $sf5 = text_of($c['adviser1']->get("sf5.php?section=$g7"));
 $has('SF5 promoted', $sf5, 'PROMOTED 6 9 15');
-$has('SF5 remedial', $sf5, 'SUMMER REMEDIAL CLASS 1 1 2');
+$has('SF5 remedial', $sf5, 'CONDITIONAL 1 1 2');
 $has('SF5 retained', $sf5, 'RETAINED 1 1 2');
-$has('SF5 Advancing', $sf5, 'Advancing (90-100) 2 4 6');
-$has('SF5 Benchmarking', $sf5, 'Benchmarking (80-89) 4 4 8');
-$has('SF5 Connecting', $sf5, 'Connecting (75-79) 1 2 3');
-$has('SF5 Developing', $sf5, 'Developing (65-74) 1 0 1');
-$has('SF5 Emerging', $sf5, 'Emerging (64 and below) 0 1 1');
-$has('SF5 isang bagsak', $sf5, 'Hernandez, Hector, Sample 81 SUMMER REMEDIAL CLASS Mathematics');
+$has('SF5 Outstanding', $sf5, 'Outstanding (90-100) 2 4 6');
+$has('SF5 Very Satisfactory', $sf5, 'Very Satisfactory (85-89) 0 0 0');
+$has('SF5 Satisfactory', $sf5, 'Satisfactory (80-84) 4 4 8');
+$has('SF5 Fairly Satisfactory', $sf5, 'Fairly Satisfactory (75-79) 1 2 3');
+$has('SF5 Did Not Meet Expectations', $sf5, 'Did Not Meet Expectations (74 and below) 1 1 2');
+$has('SF5 isang bagsak', $sf5, 'Hernandez, Hector, Sample 81 CONDITIONAL Mathematics');
 $has('SF5 tatlong bagsak', $sf5, 'Ilagan, Isidro, Sample 74 RETAINED English, Mathematics, Science');
 $has('SF5 MAPEH ay average ng mga bahagi (pasado)', $sf5, 'Javier, Julio, Sample 81 PROMOTED');
 $has('SF5 kulang na marka = blangko, hindi zero', $sf5, 'Katigbak, Kiko, Sample Science (incomplete)');
@@ -283,10 +283,11 @@ $has('SF5 bilang ng learner', $sf5, '20 <=== COMBINED');
 // SF6
 $sf6 = text_of($c['head_a']->get("sf6.php?school=$A&sy=2026-2027"));
 $has('SF6 promoted', $sf6, 'PROMOTED 6 9 15 8 9 17 14 18 32');
-$has('SF6 remedial', $sf6, 'SUMMER REMEDIAL CLASS 1 1 2 1 0 1 2 1 3');
+$has('SF6 remedial', $sf6, 'CONDITIONAL 1 1 2 1 0 1 2 1 3');
 $has('SF6 retained', $sf6, 'RETAINED 1 1 2 0 0 0 1 1 2');
-$has('SF6 Advancing', $sf6, 'Advancing (90-100) 2 4 6 0 0 0 2 4 6');
-$has('SF6 Benchmarking', $sf6, 'Benchmarking (80-89) 4 4 8 9 9 18 13 13 26');
+$has('SF6 Outstanding', $sf6, 'Outstanding (90-100) 2 4 6 0 0 0 2 4 6');
+$has('SF6 Very Satisfactory', $sf6, 'Very Satisfactory (85-89) 0 0 0 8 9 17 8 9 17');
+$has('SF6 Satisfactory', $sf6, 'Satisfactory (80-84) 4 4 8 1 0 1 5 4 9');
 $has('SF6 kabuuan', $sf6, 'TOTAL 8 11 19 9 9 18 17 20 37');
 $sf6x = (string)xlsx_text($c['admin']->get("sf6.php?school=$A&sy=2026-2027&format=xlsx"));
 $has('SF6 xlsx promoted', $sf6x, 'PROMOTED 6 9 15 8 9 17 14 18 32');
@@ -302,7 +303,7 @@ $sf9 = text_of($c['adviser1']->get("sf9.php?section=$g7&student=$m1"));
 $has('SF9 marka', $sf9, 'Filipino 95 95 95 95 Passed');
 $has('SF9 MAPEH at mga bahagi', $sf9, 'MAPEH 95 95 95 95 Passed Music and Arts 95 95 95 95 Physical Education and Health 95 95 95 95');
 $has('SF9 general average', $sf9, 'General Average 95 PROMOTED');
-$has('SF9 award', $sf9, 'Award: Academic Excellence');
+$has('SF9 award', $sf9, 'Award: With High Honors');
 $has('SF9 attendance', $sf9, 'No. of school days 21 21 No. of days present 16 16 No. of days absent 5 5');
 $has('SF9 core values', $sf9, "Expresses one's spiritual beliefs while respecting the spiritual beliefs of others SO AO AO");
 $m10 = text_of($c['adviser1']->get("sf9.php?section=$g7&student={$ids['M']['10']}"));
@@ -679,6 +680,52 @@ $c['teacher3']->get("learner_record.php?section=$g7&student=$st1");
 check('Buod ng learner: bawal sa ibang teacher', $c['teacher3']->status === 403);
 $A1->post('advisory_behavior.php', ['section' => $g7, 'action' => 'delete', 'log_id' => $logId]);
 check('Behavior: nabura ng adviser', $cnt("SELECT COUNT(*) FROM behavior_logs WHERE id = $logId") === 0);
+
+// Mga Patakaran sa Grading (rules.php): iisang settings table, SuperAdmin lang
+$AD = $c['admin'];
+$body = $AD->get('rules.php');
+check('Rules: bukas sa SuperAdmin, default ay DO 8 s. 2015', $AD->status === 200 && has_php_error($body) === null && strpos($body, 'value="Outstanding"') !== false && strpos($body, 'value="CONDITIONAL"') !== false);
+foreach (['adviser1', 'head_a', 'teacher3'] as $who) {
+    $c[$who]->get('rules.php');
+    $g = $c[$who]->status;
+    $c[$who]->post('rules.php', ['action' => 'reset']);
+    check("Rules: bawal sa $who (GET at POST)", $g === 403 && $c[$who]->status === 403);
+}
+$ruleForm = fn(array $over = []) => array_merge(['action' => 'save', 'policy' => 'Sample Policy 2030', 'passing' => '75',
+    'd_lo' => ['90', '80', '75', '65', '0'], 'd_hi' => ['100', '89', '79', '74', '64'], 'd_label' => ['Advancing', 'Benchmarking', 'Connecting', 'Developing', 'Emerging'], 'd_abbr' => ['A', 'B', 'C', 'D', 'E'],
+    'max_failed_for_remedial' => '2', 'action_promoted' => 'PROMOTED', 'action_remedial' => 'FOR REMEDIATION', 'action_retained' => 'RETAINED',
+    'h_lo' => ['98', '95', '90'], 'h_hi' => ['100', '97', '94'], 'h_label' => ['With Highest Honors', 'With High Honors', 'With Honors'],
+    'honors_min_subject' => '85', 'rank_tie' => 'dense', 'sf2_consecutive_absences' => '3', 'mps_pass' => '75',
+    'p_word_independent' => '97', 'p_word_instructional' => '90', 'p_comp_independent' => '80', 'p_comp_instructional' => '59'], $over);
+$AD->post('rules.php', $ruleForm(), false);
+check('Rules: walang CSRF = hindi nase-save', $cnt('SELECT COUNT(*) FROM grading_rules') === 0);
+$body = $AD->post('rules.php', $ruleForm(['d_lo' => ['90', '80', '75', '66', '0']]));
+check('Rules: descriptor na may puwang ay tinanggihan', $cnt('SELECT COUNT(*) FROM grading_rules') === 0 && strpos($body, 'may puwang') !== false);
+$body = $AD->post('rules.php', $ruleForm(['h_lo' => ['98', '94', '90']]));
+check('Rules: honors na nagsasapawan ay tinanggihan', $cnt('SELECT COUNT(*) FROM grading_rules') === 0 && strpos($body, 'nagsasapawan') !== false);
+$AD->post('rules.php', $ruleForm());
+check('Rules: na-save sa iisang table', $cnt('SELECT COUNT(*) FROM grading_rules') === 11 && $pdo->query("SELECT value FROM grading_rules WHERE name = 'rank_tie'")->fetchColumn() === '"dense"');
+$sf5r = text_of($A1->get("sf5.php?section=$g7"));
+check('Rules: sinusunod agad ng SF5 (label, descriptor at pangalan ng patakaran)', strpos($sf5r, 'FOR REMEDIATION') !== false && strpos($sf5r, 'Advancing (90-100)') !== false
+    && strpos($sf5r, 'Emerging (64 and below)') !== false && strpos($sf5r, 'Sample Policy 2030') !== false && strpos($sf5r, 'Outstanding') === false, substr($sf5r, 0, 300));
+$AD->post('rules.php', $ruleForm(['passing' => '90']));
+$sf5p = text_of($A1->get("sf5.php?section=$g7"));
+$AD->post('rules.php', $ruleForm(['passing' => '60']));
+$sf5q = text_of($A1->get("sf5.php?section=$g7"));
+preg_match('/RETAINED (\d+) (\d+) (\d+)/', $sf5p, $m90); preg_match('/RETAINED (\d+) (\d+) (\d+)/', $sf5q, $m60);
+check('Rules: nagbabago ang bilang ng retained kapag binago ang passing grade', $m90 && $m60 && (int)$m90[3] > (int)$m60[3], json_encode([$m90, $m60]));
+$AD->post('rules.php', ['action' => 'reset']);
+$sf5r = text_of($A1->get("sf5.php?section=$g7"));
+check('Rules: naibalik sa default', $cnt('SELECT COUNT(*) FROM grading_rules') === 0 && strpos($sf5r, 'CONDITIONAL') !== false && strpos($sf5r, 'Outstanding (90-100)') !== false);
+
+// Status na NLS (No Longer in School): tinatanggap, kailangan ng dahilan, at hindi na binibilang na naka-enrol
+$nlsEnrol = (int)$pdo->query("SELECT id FROM enrolments WHERE section_id = $g7 AND student_id = $st2")->fetchColumn();
+$body = $A1->post('advisory_students.php', ['section' => $g7, 'enrol_id' => $nlsEnrol, 'status' => 'nls', 'effective_date' => '2026-07-21', 'remarks' => '']);
+check('NLS: kailangan ng dahilan', strpos($body, 'Ilagay ang dahilan.') !== false && $pdo->query("SELECT status FROM enrolments WHERE id = $nlsEnrol")->fetchColumn() !== 'nls');
+$A1->post('advisory_students.php', ['section' => $g7, 'enrol_id' => $nlsEnrol, 'status' => 'nls', 'effective_date' => '2026-07-21', 'remarks' => 'Lumipat ng tirahan (sample)']);
+check('NLS: na-save ang status', $pdo->query("SELECT status FROM enrolments WHERE id = $nlsEnrol")->fetchColumn() === 'nls');
+$body = $A1->get("sf2.php?section=$g7&month=2026-07");
+check('NLS: bukas pa rin ang SF2 at may tatak na NLS', $A1->status === 200 && has_php_error($body) === null && strpos(text_of($body), 'NLS') !== false);
 
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

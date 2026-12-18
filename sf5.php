@@ -20,12 +20,13 @@ $title = 'School Form 5 (SF 5) Report on Promotion and Level of Proficiency';
 $sub = 'Revised to conform with the instructions of ' . $cfg['policy'];
 $pairs = sf_header_pairs($section, $section, ['Curriculum' => $section['curriculum']]);
 $range = fn(array $d) => $d[0] === 0 ? ($d[1] . ' and below') : ($d[0] . '-' . $d[1]);
+$actionList = implode(', ', array_slice($cfg['actions'], 0, -1)) . ', or ' . end($cfg['actions']);
 $failHead = 'Incomplete/Failed Learning Area/s as of end of current School Year';
 
 if (get_str('format') === 'xlsx') {
     require __DIR__ . '/inc/xlsx.php';
     $rows = xlsx_header_rows($title, $sub, $pairs);
-    $rows[] = xrow(['LRN', "LEARNER'S NAME (Last Name, First Name, Middle Name)", 'GENERAL AVERAGE', 'ACTION TAKEN: PROMOTED, SUMMER REMEDIAL CLASS, or RETAINED', $failHead], 'h');
+    $rows[] = xrow(['LRN', "LEARNER'S NAME (Last Name, First Name, Middle Name)", 'GENERAL AVERAGE', 'ACTION TAKEN: ' . $actionList, $failHead], 'h');
     foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $label) {
         foreach ($groups[$sx] as $l) { $v = $line($l); $rows[] = [xc($v[0]), xc($v[1]), xc($v[2], 'dc'), xc($v[3], 'dc'), xc($v[4], 'dw')]; }
         $rows[] = xrow(['', 'TOTAL ' . $label . ': ' . count($groups[$sx]), '', '', ''], 'db');
@@ -48,7 +49,7 @@ sf_print_bar('sf5', ['section' => $sid], 'Papel: A4, landscape.');
 sf_warnings($g['missing']);
 echo '<div class="sheet a4l">';
 sf_title_block($title, $sub, $pairs);
-echo '<div class="cols"><div style="flex:3"><table class="sf"><thead><tr><th>LRN</th><th>LEARNER\'S NAME<br>(Last Name, First Name, Middle Name)</th><th>GENERAL AVERAGE</th><th>ACTION TAKEN:<br>PROMOTED, SUMMER REMEDIAL CLASS, or RETAINED</th><th>' . h($failHead) . '</th></tr></thead><tbody>';
+echo '<div class="cols"><div style="flex:3"><table class="sf"><thead><tr><th>LRN</th><th>LEARNER\'S NAME<br>(Last Name, First Name, Middle Name)</th><th>GENERAL AVERAGE</th><th>ACTION TAKEN:<br>' . h($actionList) . '</th><th>' . h($failHead) . '</th></tr></thead><tbody>';
 foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $label) {
     foreach ($groups[$sx] as $l) {
         $v = $line($l);

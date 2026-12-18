@@ -65,7 +65,7 @@ $attRows = function (int $id) use ($att, $months): array {
 };
 $remarkOf = function (int $id) use ($g, $cfg): string {
     $s = $g['students'][$id];
-    return trim(($s['action'] ? $cfg['actions'][$s['action']] : '') . ($s['excellence'] ? ' · ' . $cfg['excellence']['label'] : ''));
+    return trim(($s['action'] ? $cfg['actions'][$s['action']] : '') . ($s['honor'] !== '' ? ' · ' . $s['honor'] : ''));
 };
 
 if (get_str('format') === 'xlsx') {
@@ -196,7 +196,7 @@ foreach ($targets as $l):
       <?php if (!$g['areas']): ?><tr><td colspan="<?= count($termKeys) + 3 ?>" class="c">&nbsp;</td></tr><?php endif; ?>
       <tr class="total"><td colspan="<?= count($termKeys) + 1 ?>" style="text-align:right">General Average</td><td class="c"><?= h(show_grade($s['ga_round'])) ?></td><td class="c"><?= h($s['action'] ? $cfg['actions'][$s['action']] : '') ?></td></tr>
     </tbody></table>
-    <?php if ($s['excellence']): ?><p style="margin-top:2mm"><b>Award: <?= h($cfg['excellence']['label']) ?></b></p><?php endif; ?>
+    <?php if ($s['excellence']): ?><p style="margin-top:2mm"><b>Award: <?= h($s['honor']) ?></b></p><?php endif; ?>
     <table class="sf" style="margin-top:5mm;width:80%"><tr><th>Descriptors</th><th>Grading Scale</th><th>Remarks</th></tr>
       <?php foreach ($cfg['descriptors'] as $d): ?><tr><td><?= h($d[2]) ?></td><td class="c"><?= $d[0] === 0 ? 'Below ' . ($d[1] + 1) : $d[0] . '-' . $d[1] ?></td><td class="c"><?= $d[0] >= $cfg['passing'] ? 'Passed' : 'Failed' ?></td></tr><?php endforeach; ?>
     </table>

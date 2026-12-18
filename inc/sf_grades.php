@@ -160,7 +160,7 @@ function sf_grades(array $sections, array $set, ?int $semester = null, ?int $onl
         $gaps = [];
         foreach ($learners[$sid] ?? [] as $stId => $l) {
             $row = ['areas' => [], 'ga' => null, 'ga_round' => null, 'failed' => [], 'incomplete' => [], 'action' => null,
-                'descriptor' => '', 'excellence' => false];
+                'descriptor' => '', 'excellence' => false, 'honor' => ''];
             foreach ($areas as $a) {
                 if ($a['class'] !== null) {
                     $g = $gradeOf($a['class'], $stId) + ['components' => []];
@@ -192,11 +192,11 @@ function sf_grades(array $sections, array $set, ?int $semester = null, ?int $onl
             if ($areas && !$row['incomplete']) {
                 $finals = array_column($row['areas'], 'final');
                 $row['ga'] = array_sum($finals) / count($finals);
-                $row['ga_round'] = (int)round($row['ga']);
-                $row['descriptor'] = sf_descriptor((float)$row['ga_round']);
-                $nFail = count($row['failed']);
-                $row['action'] = $nFail === 0 ? 'promoted' : ($nFail <= $cfg['max_failed_for_remedial'] ? 'remedial' : 'retained');
-                $row['excellence'] = $row['ga_round'] >= $cfg['excellence']['min_average'] && min($finals) >= $cfg['excellence']['min_final'];
+                $row['ga_round'] = general_average($finals);                       // DO 8 s.2015
+                $row['descriptor'] = descriptor_for((float)$row['ga_round'], $cfg['rules'])[0];
+                $row['action'] = promotion_status($finals, $cfg['rules']);          // DO 8 s.2015
+                $row['honor'] = honors_for($row['ga_round'], $finals, $cfg['rules']); // DO 36 s.2016
+                $row['excellence'] = $row['honor'] !== '';
             }
             $students[$stId] = $row;
         }

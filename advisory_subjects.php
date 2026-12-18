@@ -58,7 +58,7 @@ $classes = q('SELECT c.*, t.full_name AS teacher_name, s.level AS school_level, 
                      (SELECT COUNT(*) FROM items i WHERE i.class_id = c.id) AS n_items
               FROM classes c JOIN users t ON t.id = c.teacher_id JOIN schools s ON s.id = c.school_id
               WHERE c.section_id = ? ORDER BY c.semester, c.learning_area, c.subject', [$sid])->fetchAll();
-$nLearners = (int)q("SELECT COUNT(*) FROM enrolments WHERE section_id = ? AND status NOT IN ('transferred_out','dropped')", [$sid])->fetchColumn();
+$nLearners = (int)q("SELECT COUNT(*) FROM enrolments WHERE section_id = ? AND status NOT IN ('transferred_out','dropped','nls')", [$sid])->fetchColumn();
 
 page_header('Subjects · ' . section_title($section));
 advisory_nav($section, 'advisory_subjects.php');

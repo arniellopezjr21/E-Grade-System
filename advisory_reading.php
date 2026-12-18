@@ -23,6 +23,8 @@ if (is_post()) {
             $w = trim((string)($_POST['word'][$p][$id] ?? ''));
             $c = trim((string)($_POST['comp'][$p][$id] ?? ''));
             foreach ([$w, $c] as $n) { if ($n !== '' && (!is_numeric($n) || $n < 0 || $n > 100)) { $rowErrors[$id] = 'Porsiyento mula 0 hanggang 100 ang Word Reading at Comprehension.'; } }
+            // Phil-IRI (DO 14 s.2018): kapag walang piniling antas pero may dalawang porsiyento, kusang kinukuwenta
+            if ($lv === '' && is_numeric($w) && is_numeric($c)) { $lv = philiri_level((float)$w, (float)$c, grading_rules()); }
             $save[] = [$id, $p, $lv, $w === '' ? null : (float)$w, $c === '' ? null : (float)$c];
         }
     }
@@ -87,7 +89,7 @@ foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $glabel) {
 }
 echo '</tbody></table></div><div class="legend"><b>Summary:</b> ';
 foreach ($periods as $p => $label) { echo h($label) . ' – '; foreach ($levels as $lv) { echo h($lv) . ': ' . (int)($count[$p][$lv] ?? 0) . '; '; } echo ' &nbsp; '; }
-echo '<br>Independent = reads on own with ease · Instructional = reads with teacher guidance · Frustration = finds the text too difficult · Non-reader = cannot yet read the passage</div></div>';
+echo '<br>Iwanang blangko ang Reading Level para kusa itong makuwenta mula sa dalawang porsiyento (Phil-IRI Manual 2018).<br>Independent = reads on own with ease · Instructional = reads with teacher guidance · Frustration = finds the text too difficult · Non-reader = cannot yet read the passage</div></div>';
 echo '<p class="actions no-print" style="margin-top:.8rem"><label class="fit" style="margin:0">Petsa ng test (opsyonal) <input type="date" name="test_date" style="width:auto"></label><button class="btn btn-gold">' . icon('check') . ' I-save</button>'
     . '<button type="button" class="btn btn-light" onclick="window.print()">' . icon('print') . ' I-print</button></p></form>';
 page_footer();

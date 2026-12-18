@@ -97,7 +97,8 @@ function sf2_compute(array $learners, array $days, array $att, string $ym, array
                 }
             }
         }
-        // 5 magkakasunod na school day na absent (maaaring nagsimula noong nakaraang buwan)
+        // SF2 (DO 4 s.2014): magkakasunod na school day na absent, default 5 (maaaring nagsimula noong nakaraang buwan)
+        $needRun = grading_rules()['sf2_consecutive_absences'];
         $run = 0;
         $flag = false;
         foreach ($days as $d) {
@@ -105,7 +106,7 @@ function sf2_compute(array $learners, array $days, array $att, string $ym, array
                 break;
             }
             $run = (enrol_active_on($l, $d) && ($mine[$d] ?? '') === 'absent') ? $run + 1 : 0;
-            if ($run >= 5 && $d >= $start) {
+            if ($run >= $needRun && $d >= $start) {
                 $flag = true;
             }
         }
@@ -127,7 +128,7 @@ function sf2_compute(array $learners, array $days, array $att, string $ym, array
         if ($l['entry_code'] === 'T/I') {
             if ($inMonth($l['date_enrolled'])) { $add('ti_month', $sx); } elseif ($before($l['date_enrolled'])) { $add('ti_prev', $sx); }
         }
-        if ($l['status'] === 'dropped') {
+        if ($l['status'] === 'dropped' || $l['status'] === 'nls') {   // NLS (No Longer in School) ay binibilang kasama ng dropped out sa SF2
             if ($inMonth($l['effective_date'])) { $add('drop_month', $sx); } elseif ($before($l['effective_date'])) { $add('drop_prev', $sx); }
         }
         if ($l['status'] === 'transferred_out') {
@@ -137,10 +138,10 @@ function sf2_compute(array $learners, array $days, array $att, string $ym, array
     }
     $calc = [];
     foreach (['M', 'F', 'T'] as $k) {
-        $ada = $nDays > 0 ? $sum['total_attendance'][$k] / $nDays : null;
+        $ada = sf2_ada(array_column($perDay, $k), $nDays);
         $calc['ada'][$k] = $ada;
-        $calc['pct_att'][$k] = ($ada !== null && $sum['registered'][$k] > 0) ? $ada / $sum['registered'][$k] * 100 : null;
-        $calc['pct_enrol'][$k] = $sum['enrol_bosy'][$k] > 0 ? $sum['registered'][$k] / $sum['enrol_bosy'][$k] * 100 : null;
+        $calc['pct_att'][$k] = sf2_pct_attendance($ada, $sum['registered'][$k]);
+        $calc['pct_enrol'][$k] = sf2_pct_enrolment($sum['registered'][$k], $sum['enrol_bosy'][$k]);
     }
     return ['month_days' => $monthDays, 'n_days' => $nDays, 'rows' => $rows, 'per_day' => $perDay, 'sum' => $sum,
         'calc' => $calc, 'consec_names' => $consecNames, 'start' => $start, 'end' => $end];
