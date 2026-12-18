@@ -556,5 +556,24 @@ check('profile ng paaralan: may Contact at Motto', strpos($body, 'name="contact"
 $body = $c['head_a']->get('advisory.php');
 check('listahan ng section: may modal na Bagong Section', strpos($body, 'id="secmodal"') !== false && has_php_error($body) === null);
 
+/* ---- Consolidator ---- */
+echo "Consolidator\n";
+$body = $c['head_a']->get('consolidator.php');
+$tx = text_of($body);
+check('Consolidator: bukas sa School Head, may MPS/Mean/Median/SD at antas', $c['head_a']->status === 200 && has_php_error($body) === null && strpos($tx, 'CONSOLIDATED REPORT ON LEARNING OUTCOMES') !== false
+    && strpos($tx, 'Median') !== false && strpos($tx, 'Level of Proficiency') !== false && strpos($tx, 'GENERAL AVERAGE AND STATUS PER SECTION') !== false);
+$body = $c['head_a']->get('consolidator.php?term=1');
+check('Consolidator: kada term', $c['head_a']->status === 200 && has_php_error($body) === null && strpos(text_of($body), 'Term 1 · per learning area') !== false);
+$body = $c['head_a']->get("consolidator.php?school={$ids['A']}&section={$ids['g7']}");
+check('Consolidator: General Average at status ng bawat learner', $c['head_a']->status === 200 && has_php_error($body) === null && strpos($body, 'PROMOTED') !== false && strpos($body, 'TRANSFERRED OUT') !== false);
+$A1->get('consolidator.php');
+check('Consolidator: bawal sa teacher', $A1->status === 403);
+$c['head_c']->get("consolidator.php?school={$ids['A']}");
+check('Consolidator: bawal sa School Head ng ibang paaralan', $c['head_c']->status === 403);
+$c['head_c']->get("consolidator.php?section={$ids['g7']}");
+check('Consolidator: hindi makita ang section ng ibang paaralan', $c['head_c']->status === 404 || $c['head_c']->status === 403);
+$body = $c['admin']->get("consolidator.php?school={$ids['A']}");
+check('Consolidator: bukas sa SuperAdmin', $c['admin']->status === 200 && has_php_error($body) === null);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

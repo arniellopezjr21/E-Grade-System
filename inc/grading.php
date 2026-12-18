@@ -243,3 +243,22 @@ function compute_learner(string $level, array $items, array $scores, array $set,
     }
     return $level === 'college' ? compute_college($tot, $set, $overrides) : compute_deped($tot, $set, $overrides);
 }
+
+/**
+ * Buod ng isang hanay ng marka (para sa Consolidator): bilang, mean, median, standard deviation (population),
+ * ilan ang pumasa (>= $pass) at porsiyento nito. Hindi isinasama ang mga null (kulang pa ang marka).
+ */
+function grade_stats(array $values, float $pass = 75.0): array
+{
+    $v = array_values(array_map('floatval', array_filter($values, fn($x) => $x !== null && $x !== '')));
+    $n = count($v);
+    if ($n === 0) {
+        return ['n' => 0, 'mean' => null, 'median' => null, 'sd' => null, 'passed' => 0, 'pass_pct' => null];
+    }
+    sort($v);
+    $mean = array_sum($v) / $n;
+    $median = $n % 2 ? $v[intdiv($n, 2)] : ($v[$n / 2 - 1] + $v[$n / 2]) / 2;
+    $var = array_sum(array_map(fn($x) => ($x - $mean) ** 2, $v)) / $n;
+    $passed = count(array_filter($v, fn($x) => $x >= $pass));
+    return ['n' => $n, 'mean' => $mean, 'median' => $median, 'sd' => sqrt($var), 'passed' => $passed, 'pass_pct' => $passed / $n * 100];
+}

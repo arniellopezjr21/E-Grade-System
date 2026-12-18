@@ -67,5 +67,16 @@ foreach (weight_presets() as $k => $p) { eq("preset $k = 100", $p[1] + $p[2] + $
 eq('DO 8 descriptor', do8_descriptor(84)[0], 'Satisfactory');
 eq('DO 8 descriptor bagsak', do8_descriptor(74)[1], 'DNME');
 
+// Buod para sa Consolidator
+$st = grade_stats([70, 80, 90, 100, null]);
+eq('stats n', $st['n'], 4);
+eq('stats mean', $st['mean'], 85.0);
+eq('stats median (even)', $st['median'], 85.0);
+eq('stats sd', round($st['sd'], 4), 11.1803);
+eq('stats pumasa', $st['passed'], 3);
+eq('stats % pumasa', $st['pass_pct'], 75.0);
+eq('stats median (odd)', grade_stats([60, 75, 99])['median'], 75.0);
+eq('stats walang laman', grade_stats([null])['mean'], null);
+
 echo $fail ? "$fail ANG BUMAGSAK, $pass ang pumasa.\n" : "$pass ang pumasa.\n";
 exit($fail ? 1 : 0);
