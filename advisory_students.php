@@ -61,7 +61,7 @@ foreach ($rows as $i => $r) {
         echo '<label>Petsa ng bisa<input type="date" name="effective_date" value="' . h($cur['effective_date']) . '">' . field_error($errors, 'effective_date') . '</label>';
         echo '<label style="flex:2 1 240px">Remarks (paaralang pinanggalingan/lilipatan, o dahilan)<input type="text" name="remarks" value="' . h($cur['remarks']) . '">' . field_error($errors, 'remarks') . '</label>';
         echo '<div class="fit actions"><button class="btn btn-gold">I-save</button><a class="btn btn-light" href="advisory_students.php?section=' . $sid . '">Kanselahin</a></div></div></form>';
-        echo '<form method="post" style="margin-top:.6rem" data-confirm="Alisin si ' . h($r['last_name']) . ' sa section na ito? Gamitin lang ito kapag mali ang pagkakalagay. Para sa lumipat o nag-drop, palitan ang status.">' . csrf_field()
+        echo '<form method="post" style="margin-top:.6rem" data-confirm="Alisin si ' . h($r['last_name'] . ', ' . $r['first_name']) . ' sa ' . h(section_title($section)) . '? Gamitin lang ito kapag mali ang pagkakalagay. Para sa lumipat o nag-drop, palitan ang status.">' . csrf_field()
             . '<input type="hidden" name="section" value="' . $sid . '"><input type="hidden" name="enrol_id" value="' . (int)$r['enrol_id'] . '"><input type="hidden" name="action" value="remove"><button class="btn btn-danger btn-sm">Alisin sa section (maling lagay)</button></form></td></tr>';
     }
 }

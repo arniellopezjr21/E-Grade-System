@@ -26,7 +26,11 @@ $back = fn(string $v, string $extra = '') => redirect('class.php?id=' . $cid . '
 if (is_post()) {
     require_post_csrf();
     $action = post_str('action');
+    // Autosave ng mga iskor: parehong pagsusuri (CSRF, may-ari ng klase, lock), JSON lang ang sagot
+    $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
+    $json = function (int $code, array $data): void { http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; };
     if ($locked && $action !== 'toggle_lock') {
+        if ($ajax) { $json(423, ['error' => 'Naka-lock ang class record. I-unlock muna sa tab na "Ayos at Ulat".']); }
         // Naka-lock: walang anumang pagbabago hangga't hindi ina-unlock (sinusuri sa server, hindi lang itinatago ang button)
         flash('Naka-lock ang class record na ito. I-unlock muna sa tab na "Ayos at Ulat" bago mag-edit.', 'err');
         $back('settings');
@@ -120,6 +124,11 @@ if (is_post()) {
             }
         }
         db()->commit();
+        if ($ajax) {
+            if (!is_array($payload)) { $json(400, ['error' => 'Walang natanggap na iskor.']); }
+            $tp = class_progress([$cid])[$cid]['terms'][$term] ?? ['filled' => 0, 'cells' => 0, 'pct' => 0];
+            $json(200, ['saved' => $saved, 'bad' => $badKeys, 'pct' => $tp['pct'], 'filled' => $tp['filled'], 'cells' => $tp['cells']]);
+        }
         if ($bad) { flash('Hindi na-save ang ' . count($bad) . ' iskor dahil lampas sa pinakamataas o hindi numero: ' . implode(', ', array_slice($bad, 0, 8)), 'err'); }
         if ($skip) { flash($skip . ' na hanay ang nilaktawan dahil hindi tugma ang ID ng mag-aaral.', 'err'); }
         flash($saved . ' na iskor ang na-save mula sa file. Hindi ginalaw ang mga blangkong cell.');
@@ -186,6 +195,7 @@ if (is_post()) {
         $learnerIds = array_flip(q('SELECT id FROM learners WHERE class_id = ?', [$cid])->fetchAll(PDO::FETCH_COLUMN));
         $saved = 0;
         $bad = [];
+        $badKeys = [];
         if (is_array($payload)) {
             db()->beginTransaction();
             foreach ($payload as $key => $val) {
@@ -197,12 +207,18 @@ if (is_post()) {
                     $saved++;
                 } elseif (!is_numeric($val) || $val < 0 || $val > (float)$items[$iid]['max_score']) {
                     $bad[] = $items[$iid]['title'] . ' (' . $val . ')';
+                    $badKeys[] = $iid . ':' . $lid;
                 } else {
                     q('INSERT INTO scores (item_id, learner_id, score) VALUES (?,?,?) ON DUPLICATE KEY UPDATE score = VALUES(score)', [$iid, $lid, $val]);
                     $saved++;
                 }
             }
             db()->commit();
+        }
+        if ($ajax) {
+            if (!is_array($payload)) { $json(400, ['error' => 'Walang natanggap na iskor.']); }
+            $tp = class_progress([$cid])[$cid]['terms'][$term] ?? ['filled' => 0, 'cells' => 0, 'pct' => 0];
+            $json(200, ['saved' => $saved, 'bad' => $badKeys, 'pct' => $tp['pct'], 'filled' => $tp['filled'], 'cells' => $tp['cells']]);
         }
         if ($bad) { flash('Hindi na-save ang ' . count($bad) . ' iskor dahil lampas sa pinakamataas o hindi numero: ' . implode(', ', array_slice($bad, 0, 8)), 'err'); }
         flash($saved . ' na iskor ang na-save.');

@@ -100,7 +100,7 @@ if ($form !== null) {
         if (is_admin($u)) { echo '<td>' . h($r['school_name']) . '</td>'; }
         echo '<td>' . ($r['adviser_name'] ? h($r['adviser_name']) : '<span class="tag tag-err">Wala pang adviser</span>') . '</td><td class="num">' . (int)$r['learner_count'] . '</td><td class="actions"><a class="btn btn-light btn-sm" href="sections.php?edit=' . (int)$r['id'] . '">I-edit</a>';
         if ((int)$r['learner_count'] === 0) {
-            echo '<form method="post" class="inline" data-confirm="Burahin ang section na ' . h(section_title($r)) . '? Mapupunta ito sa Recycle Bin kasama ang mga learner at attendance nito.">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><input type="hidden" name="action" value="delete"><button class="btn btn-danger btn-sm">Burahin</button></form>';
+            echo '<form method="post" class="inline" data-confirm="Burahin ang ' . h(section_title($r)) . ' (' . (int)$r['learner_count'] . ' learner)? Mapupunta ito sa Recycle Bin.">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><input type="hidden" name="action" value="delete"><button class="btn btn-danger btn-sm">Burahin</button></form>';
         }
         echo '</td></tr>';
     }

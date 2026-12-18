@@ -21,7 +21,7 @@ $selTerm = (int)($_POST['term'] ?? ($_GET['term'] ?? 1));
   <?php foreach ($items as $it): ?>
     <tr><td><?= h($set['terms'][$it['term']] ?? $it['term']) ?></td><td><?= h($set['components'][$it['component']] ?? $it['component']) ?> <span class="muted small">(<?= h($set['weights'][$it['component']] ?? '') ?>%)</span></td>
       <td><?= h($it['title']) ?></td><td class="num"><?= h(rtrim(rtrim($it['max_score'], '0'), '.')) ?></td><td><?= h(fmt_date($it['item_date'])) ?></td><td class="num"><?= (int)$it['n'] ?></td>
-      <td><form method="post" class="inline" data-confirm="Burahin ang gawaing ito at ang <?= (int)$it['n'] ?> na iskor nito?">
+      <td><form method="post" class="inline" data-confirm="Burahin ang <?= h($it['title']) ?> (<?= (int)$it['n'] ?> iskor)? Hindi na ito maibabalik.">
         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $cid ?>"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="item_id" value="<?= (int)$it['id'] ?>">
         <button class="btn btn-danger btn-sm">Burahin</button></form></td></tr>
   <?php endforeach; ?>

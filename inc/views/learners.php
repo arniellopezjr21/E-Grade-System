@@ -1,6 +1,8 @@
 <?php
 /** Tab: Mga Mag-aaral ng subject class. */
-$learners = q("SELECT * FROM learners WHERE class_id = ? ORDER BY sex = 'F', last_name, first_name", [$cid])->fetchAll();
+$learners = q("SELECT l.*, (SELECT COUNT(*) FROM scores s WHERE s.learner_id = l.id) AS n_scores FROM learners l WHERE l.class_id = ? ORDER BY l.sex = 'F', l.last_name, l.first_name", [$cid])->fetchAll();
+$nItems = (int)q('SELECT COUNT(*) FROM items WHERE class_id = ?', [$cid])->fetchColumn();
+$classLabel = trim($class['subject'] . ' · ' . trim(grade_label($class['grade_level']) . ' ' . $class['section_label']), ' ·');
 ?>
 <?php if ($locked): ?><div class="card" data-tone="warn"><?= icon('lock') ?> Naka-lock ang class record. I-unlock sa tab na "Ayos at Ulat" para makapagbago.</div><?php endif; ?>
 <?php if ($class['section_id']): ?>
@@ -12,7 +14,7 @@ $learners = q("SELECT * FROM learners WHERE class_id = ? ORDER BY sex = 'F', las
     <tr><td><?= $i + 1 ?></td>
       <td><?= h(person_name($l)) ?> <?= $l['student_id'] ? '<span class="tag tag-gold">section</span>' : '' ?></td>
       <td><?= $l['sex'] === 'M' ? 'Lalaki' : 'Babae' ?></td>
-      <td><form method="post" class="inline" data-confirm="Alisin si <?= h($l['last_name']) ?> at ang lahat ng iskor niya sa klaseng ito?">
+      <td><form method="post" class="inline" data-confirm="Alisin si <?= h($l['last_name'] . ', ' . $l['first_name']) ?> (<?= (int)$l['n_scores'] ?> iskor) sa <?= h($class['subject']) ?>? Mapupunta ito sa Recycle Bin.">
         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $cid ?>"><input type="hidden" name="action" value="delete_learner">
         <input type="hidden" name="learner_id" value="<?= (int)$l['id'] ?>"><button class="btn btn-danger btn-sm">Alisin</button></form></td></tr>
   <?php endforeach; ?>
@@ -37,7 +39,7 @@ $learners = q("SELECT * FROM learners WHERE class_id = ? ORDER BY sex = 'F', las
     <p style="margin-top:.8rem"><button class="btn">I-save ang listahan</button></p>
   </form>
 </div>
-<form method="post" data-confirm="Burahin ang buong klase, pati mga gawain at iskor? Hindi na ito maibabalik." style="margin-top:1rem">
+<form method="post" data-confirm="Burahin ang <?= h($classLabel) ?> (<?= count($learners) ?> learner, <?= $nItems ?> gawain)? Mapupunta ito sa Recycle Bin." style="margin-top:1rem">
   <?= csrf_field() ?><input type="hidden" name="id" value="<?= $cid ?>"><input type="hidden" name="action" value="delete_class">
   <button class="btn btn-danger btn-sm">Burahin ang klaseng ito</button>
 </form>

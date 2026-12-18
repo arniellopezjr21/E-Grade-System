@@ -804,5 +804,41 @@ check('Dashboard (SuperAdmin): lahat ng paaralan', has_php_error($body) === null
 $body = $c['college1']->get('index.php');
 check('Dashboard (College): walang section o attendance, may Kulang pa', has_php_error($body) === null && strpos(text_of($body), 'Mga section') === false && strpos($body, 'id="kulang"') !== false);
 
+// Class Record: autosave kada cell (JSON), lock, access, at progress bar
+$it = $pdo->query("SELECT id, max_score FROM items WHERE class_id = $myClass AND term = 1 ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$lr = (int)$pdo->query("SELECT id FROM learners WHERE class_id = $myClass ORDER BY id LIMIT 1")->fetchColumn();
+$key = $it['id'] . ':' . $lr;
+$fetchHdr = ['X-Requested-With: fetch'];
+$auto = function (Client $cl, array $payload, bool $csrf = true) use ($myClass, $fetchHdr) {
+    $f = ['id' => $myClass, 'action' => 'save_scores', 'term' => 1, 'payload' => json_encode($payload)];
+    if ($csrf) { $f['csrf'] = $cl->csrf(); }
+    return json_decode($cl->request("class.php?id=$myClass", $f, $fetchHdr), true);
+};
+$scoreNow = fn() => $pdo->query("SELECT score FROM scores WHERE item_id = {$it['id']} AND learner_id = $lr")->fetchColumn();
+$j = $auto($A1, [$key => '11']);
+check('Autosave: na-save ang isang cell at JSON ang sagot (may % ng term)', $A1->status === 200 && is_array($j) && $j['saved'] === 1 && $j['bad'] === [] && isset($j['pct']) && (float)$scoreNow() === 11.0, json_encode($j));
+$j = $auto($A1, [$key => (string)((float)$it['max_score'] + 1)]);
+check('Autosave: lampas sa pinakamataas ay hindi sine-save at ibinabalik bilang bad', is_array($j) && $j['saved'] === 0 && $j['bad'] === [$key] && (float)$scoreNow() === 11.0, json_encode($j));
+$auto($A1, [$key => '12'], false);
+check('Autosave: walang CSRF = tinanggihan', $A1->status === 419 && (float)$scoreNow() === 11.0);
+$auto($c['adviser2'], [$key => '13']);
+check('Autosave: klase ng iba = 403', $c['adviser2']->status === 403 && (float)$scoreNow() === 11.0);
+$A1->post("class.php?id=$myClass", ['id' => $myClass, 'action' => 'toggle_lock']);
+$j = $auto($A1, [$key => '14']);
+check('Autosave: naka-lock = 423 at walang nabago', $A1->status === 423 && isset($j['error']) && (float)$scoreNow() === 11.0);
+$body = $A1->get("class.php?id=$myClass&view=scores&term=1");
+check('Naka-lock: walang autosave script at naka-disable ang mga cell', strpos($body, 'id="savestate"') === false && strpos($body, 'disabled') !== false);
+$A1->post("class.php?id=$myClass", ['id' => $myClass, 'action' => 'toggle_lock']);
+$body = $A1->get("class.php?id=$myClass&view=scores&term=1");
+check('Mga Iskor: progress bar kada term, sticky na grid at autosave', has_php_error($body) === null && strpos($body, 'id="termprogress"') !== false && substr_count($body, 'role="progressbar"') >= 3
+    && strpos($body, 'grid-scroll') !== false && strpos($body, 'id="savestate"') !== false && strpos($body, 'I-save ang mga iskor') !== false);
+$A1->post("class.php?id=$myClass", ['id' => $myClass, 'action' => 'save_scores', 'term' => 1, 'payload' => json_encode([$key => '15'])]);
+check('Mga Iskor: gumagana pa rin ang karaniwang Save button', $A1->status === 302 && (float)$scoreNow() === 15.0);
+$body = $A1->get("class.php?id=$myClass&view=learners");
+check('Kumpirmasyon sa pagbura: may pangalan at laki', preg_match('/data-confirm="Burahin ang [^"]+ \(\d+ learner, \d+ gawain\)\? Mapupunta ito sa Recycle Bin\."/', $body) === 1
+    && preg_match('/data-confirm="Alisin si [^"]+ \(\d+ iskor\) sa [^"]+\? Mapupunta ito sa Recycle Bin\."/', $body) === 1);
+$body = $A1->get("class.php?id=$myClass&view=grades");
+check('Mga Marka: may kulay ang mababa at mataas na marka', has_php_error($body) === null && (strpos($body, 'grade-low') !== false || strpos($body, 'grade-high') !== false));
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

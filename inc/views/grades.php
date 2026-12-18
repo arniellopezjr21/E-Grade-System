@@ -24,16 +24,17 @@ $canOverride = $isK12 && !$locked;
       <?php foreach ($g['terms'] as $t => $tg):
           $man = in_array((int)$t, $g['overridden'], true);
           $auto = $g['auto'][$t] ?? null;
-          $txt = $tg === null ? '—' : (int)$tg; ?>
+          $txt = $tg === null ? '—' : (int)$tg;
+          $gc = $tg === null ? '' : ((int)$tg < 75 ? ' grade-low' : ((int)$tg >= 90 ? ' grade-high' : '')); ?>
         <td class="ctr"<?= $man ? ' data-tone="warn"' : '' ?>>
           <?php if ($canOverride): ?>
-            <button type="button" class="linkbtn" data-ov="<?= $lid ?>" data-term="<?= (int)$t ?>" data-name="<?= h(person_name($l)) ?>" data-tl="<?= h($set['terms'][$t]) ?>"
+            <button type="button" class="linkbtn<?= $gc ?>" data-ov="<?= $lid ?>" data-term="<?= (int)$t ?>" data-name="<?= h(person_name($l)) ?>" data-tl="<?= h($set['terms'][$t]) ?>"
                     data-auto="<?= $auto === null ? '' : (int)$auto ?>" data-man="<?= $man ? (int)$tg : '' ?>" title="Palitan nang manual"><?= $txt ?></button>
-          <?php else: ?><?= $tg === null ? '' : (int)$tg ?><?php endif; ?>
+          <?php else: ?><span class="<?= trim($gc) ?>"><?= $tg === null ? '' : (int)$tg ?></span><?php endif; ?>
           <?php if ($man): ?><span class="tag tag-warn" title="Kinuwenta: <?= $auto === null ? 'wala pa' : (int)$auto ?>">manual</span><?php endif; ?>
         </td>
       <?php endforeach; ?>
-      <td class="ctr"><strong><?= $g['final'] === null ? '' : (int)$g['final'] ?></strong></td>
+      <td class="ctr"><strong class="<?= $g['final'] === null ? '' : ((int)$g['final'] < 75 ? 'grade-low' : ((int)$g['final'] >= 90 ? 'grade-high' : '')) ?>"><?= $g['final'] === null ? '' : (int)$g['final'] ?></strong></td>
       <td class="ctr"><?= $rank[$lid] ?? '' ?></td>
       <td><?php if ($g['final'] !== null): ?><span class="tag <?= $g['remarks'] === 'Passed' ? 'tag-ok' : 'tag-err' ?>"><?= h($g['remarks']) ?></span>
         <?= $isK12 ? '<span class="muted small">' . h(sf_descriptor($g['final'])) . '</span>' : '' ?><?php endif; ?></td></tr>

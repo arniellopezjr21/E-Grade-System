@@ -33,6 +33,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); }
 a { color: var(--link); }
@@ -238,6 +239,14 @@ td.ctr, th.ctr { text-align: center; }
 /* Grid ng iskor at attendance */
 .gridtable input { min-height: 32px; padding: .2rem .3rem; width: 4.2rem; text-align: center; margin: 0; border-radius: 6px; }
 .gridtable th, .gridtable td { padding: .25rem .35rem; white-space: nowrap; }
+/* Grid ng iskor: nakadikit ang hanay ng pamagat at ang column ng pangalan habang nag-i-scroll */
+.table-wrap.grid-scroll { max-height: 72vh; overflow: auto; }
+.grid-scroll thead th { position: sticky; top: 0; z-index: 2; }
+.grid-scroll thead th.sticky-col { z-index: 3; }
+.gridtable input.bad { outline: 2px solid var(--danger); outline-offset: -1px; border-color: var(--danger); background: var(--err-bg); }
+.gridtable input.saved { border-color: var(--ok-bd); background: var(--ok-bg); }
+.gridtable input.saving { border-color: var(--warn-bd); }
+.savebar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .6rem; min-height: 30px; }
 .sticky-col { position: sticky; left: 0; background: var(--bg-2); z-index: 1; box-shadow: 1px 0 0 var(--line); }
 th.sticky-col { background: var(--tint); }
 .att td.cell { padding: 0; text-align: center; }
