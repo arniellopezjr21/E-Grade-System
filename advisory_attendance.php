@@ -98,8 +98,10 @@ advisory_nav($section, 'advisory_attendance.php');
 <?php if (!$learners): ?>
   <div class="card empty">Wala pang mag-aaral sa section na ito.</div>
 <?php else: ?>
+<div class="sheet entry">
+<?php sf_title_block('School Form 2 (SF2) Daily Attendance Report of Learners', '(This replaces Form 1, Form 2 & STS Form 4 - Absenteeism and Dropout Profile)', sf_header_pairs($section, $section, ['Report for the Month of' => date('F Y', strtotime($ym . '-01'))])); ?>
 <div class="table-wrap"><table class="gridtable att" id="attgrid" data-section="<?= $sid ?>" data-month="<?= h($ym) ?>" data-csrf="<?= h(csrf_token()) ?>">
-  <tr><th class="sticky-col">Mag-aaral (<?= count($learners) ?>)</th>
+  <tr><th class="sticky-col">LEARNER&#39;S NAME (<?= count($learners) ?>)</th>
     <?php foreach ($cols as $d): $isDay = isset($schoolDays[$d]); ?>
       <th class="day<?= $isDay ? '' : ' off' ?>">
         <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="section" value="<?= $sid ?>"><input type="hidden" name="month" value="<?= h($ym) ?>"><input type="hidden" name="day" value="<?= h($d) ?>"><input type="hidden" name="action" value="toggle_day">
@@ -121,6 +123,8 @@ advisory_nav($section, 'advisory_attendance.php');
       <td class="ctr" data-abs><?= $a ?></td><td class="ctr" data-tar><?= $t ?></td></tr>
   <?php endforeach; ?>
 </table></div>
+<div class="legend"><b>Codes for checking attendance:</b> (blank) - Present; (x) - Absent; (T) - Tardy</div>
+</div>
 <script>
 (function () {
   var grid = document.getElementById('attgrid'), state = document.getElementById('savestate');

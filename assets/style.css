@@ -122,6 +122,15 @@ th.sticky-col { background: #eef2f8; }
 .sheet .sig .line { border-bottom: 1px solid #000; height: 9mm; text-align: center; font-weight: 700; display: flex; align-items: flex-end; justify-content: center; text-transform: uppercase; }
 .sheet .sig .cap { text-align: center; font-size: 7pt; }
 .sheet .legend { font-size: 7pt; margin-top: 3mm; }
+.sheet.entry { width: auto; max-width: 100%; }
+.sfgrid { overflow-x: auto; }
+.sfgrid table.sf { min-width: 100%; }
+.sfgrid td.in { padding: 0 !important; }
+.sfgrid td.in input, .sfgrid td.in select { border: 0; border-radius: 0; background: transparent; width: 100%; min-width: 4.5rem; padding: 3px 4px; font: inherit; font-size: 8.5pt; height: 30px; min-height: 30px; box-shadow: none; }
+.sfgrid td.in input[type=date] { min-width: 7.5rem; }
+.sfgrid td.in input:focus, .sfgrid td.in select:focus { outline: 2px solid #c9a227; outline-offset: -2px; background: #fffbe8; }
+.sfgrid td.name { white-space: nowrap; }
+.sfgrid .field-error { font-size: 7pt; white-space: normal; }
 .sheet .cols { display: flex; gap: 5mm; align-items: flex-start; }
 .print-bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
 .sheet, .sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

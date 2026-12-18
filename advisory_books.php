@@ -81,19 +81,25 @@ advisory_nav($section, 'advisory_books.php');
 <?php if ($book): ?>
 <form method="post" novalidate>
   <?= csrf_field() ?><input type="hidden" name="section" value="<?= $sid ?>"><input type="hidden" name="book" value="<?= $bookId ?>"><input type="hidden" name="action" value="save">
-  <h2><?= h($book['title']) ?> <span class="muted small">(<?= h($book['learning_area']) ?>)</span></h2>
   <?php if ($rowErrors): ?><div class="flash flash-err">Walang na-save. Ayusin ang mga hanay na may pulang mensahe.</div><?php endif; ?>
   <p class="actions no-print"><label class="fit">Petsa ng pagbigay para sa lahat ng blangko<input type="date" id="fillall"></label><button type="button" class="btn btn-light" id="fillbtn">Ilagay</button></p>
-  <div class="table-wrap"><table class="gridtable">
-    <tr><th class="sticky-col">Mag-aaral</th><th>Petsa ng pagbigay</th><th>Petsa ng pagsauli</th><th>Code kung nawala/nasira</th></tr>
-    <?php foreach ($learners as $l): $id = (int)$l['id']; $e = $iss[$id] ?? [];
+  <div class="sheet entry">
+  <?php sf_title_block('School Form 3 (SF3) Books Issued and Returned', '(This replaces Form 3 & STS Form 5)', sf_header_pairs($section, $section)); ?>
+  <div class="sfgrid"><table class="sf">
+    <thead><tr><th rowspan="3">NO.</th><th rowspan="3">LEARNER'S NAME<br>(Last Name, First Name, Middle Name)</th><th colspan="2">Subject Area &amp; Title<br><?= h($book['learning_area']) ?><br><span style="font-weight:400"><?= h($book['title']) ?></span></th><th rowspan="3">REMARK/ACTION TAKEN<br><span style="font-weight:400">(code kung nawala/nasira)</span></th></tr>
+      <tr><th colspan="2">Date</th></tr><tr><th>Issued</th><th>Returned</th></tr></thead>
+    <?php foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $sxLabel): $n = 0; foreach ($learners as $l): if ($l['sex'] !== $sx) { continue; } $n++; $id = (int)$l['id']; $e = $iss[$id] ?? [];
         $v = ['i' => $_POST['i'][$id] ?? ($e['date_issued'] ?? ''), 'r' => $_POST['r'][$id] ?? ($e['date_returned'] ?? ''), 'c' => $_POST['c'][$id] ?? ($e['code'] ?? '')]; ?>
-      <tr><td class="sticky-col"><?= h($l['last_name'] . ', ' . $l['first_name']) ?><?= isset($rowErrors[$id]) ? '<div class="field-error">' . h($rowErrors[$id]) . '</div>' : '' ?></td>
-        <td><input type="date" class="issued" name="i[<?= $id ?>]" value="<?= h($v['i']) ?>" style="width:10rem" aria-label="Petsa ng pagbigay"></td>
-        <td><input type="date" name="r[<?= $id ?>]" value="<?= h($v['r']) ?>" style="width:10rem" aria-label="Petsa ng pagsauli"></td>
-        <td><select name="c[<?= $id ?>]" style="min-height:32px;padding:.2rem" aria-label="Code"><?= options($codeOpts, $v['c'], true) ?></select></td></tr>
+      <tr><td class="c"><?= $n ?></td><td class="name"><?= h(person_name($l)) ?><?= isset($rowErrors[$id]) ? '<div class="field-error">' . h($rowErrors[$id]) . '</div>' : '' ?></td>
+        <td class="in"><input type="date" class="issued" name="i[<?= $id ?>]" value="<?= h($v['i']) ?>" aria-label="Date Issued"></td>
+        <td class="in"><input type="date" name="r[<?= $id ?>]" value="<?= h($v['r']) ?>" aria-label="Date Returned"></td>
+        <td class="in"><select name="c[<?= $id ?>]" aria-label="Code"><?= options($codeOpts, $v['c'], true) ?></select></td></tr>
+    <?php endforeach; ?>
+      <tr class="total"><td></td><td colspan="4">TOTAL FOR <?= $sxLabel ?>: <?= $n ?></td></tr>
     <?php endforeach; ?>
   </table></div>
+  <div class="legend"><?php foreach ($codes as $k => $label) { echo '<b>' . h($k) . '</b> = ' . h($label) . ' &nbsp; '; } ?></div>
+  </div>
   <p style="margin-top:.8rem"><button class="btn btn-gold">I-save</button></p>
 </form>
 <form method="post" data-confirm="Burahin ang aklat na ito at ang buong talaan nito sa lahat ng section?" style="margin-top:.5rem">

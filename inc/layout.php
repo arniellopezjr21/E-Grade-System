@@ -34,7 +34,7 @@ function page_header(string $title, array $opts = []): void
     echo '<!doctype html><html lang="fil"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . ' · ' . h(APP_NAME) . '</title>';
-    echo '<link rel="stylesheet" href="assets/style.css?v=4">';
+    echo '<link rel="stylesheet" href="assets/style.css?v=5">';
     if (!empty($opts['print'])) {
         echo '<style>@page { size: ' . h($opts['print']) . '; margin: ' . h($opts['margin'] ?? '8mm') . '; }</style>';
     }

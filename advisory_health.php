@@ -56,19 +56,29 @@ if ($rowErrors) { echo '<div class="flash flash-err">Walang na-save. ' . h($rowE
       <a class="btn btn-light" href="sf8.php?section=<?= $sid ?>">Tingnan ang SF8</a>
     </div>
   </div>
-  <div class="table-wrap"><table class="gridtable">
-    <tr><th class="sticky-col">Mag-aaral</th><th>Edad</th><th>Timbang (kg)</th><th>Tangkad (m)</th><th>BMI</th><th>BMI Category</th><th>Height-for-Age</th><th>Remarks</th></tr>
-    <?php foreach ($learners as $l): $id = (int)$l['id']; $e = $existing[$id] ?? null;
+  <div class="sheet entry">
+  <?php sf_title_block("School Form 8 (SF8) Learner's Basic Health and Nutrition Report", '(For All Grade Levels)', sf_header_pairs($section, $section, ['Date of Assessment' => fmt_date($date)])); ?>
+  <div class="sfgrid"><table class="sf">
+    <thead><tr><th rowspan="2">No.</th><th rowspan="2">LRN</th><th rowspan="2">Learner's Name<br>(Last Name, First Name, Name Extension, Middle Name)</th><th rowspan="2">Birthdate<br>(MM/DD/YYYY)</th><th rowspan="2">Age</th><th rowspan="2">Weight<br>(kg)</th><th rowspan="2">Height<br>(m)</th><th rowspan="2">Height²<br>(m²)</th><th colspan="2">Nutritional Status</th><th rowspan="2">Height-for-Age<br>(HFA)</th><th rowspan="2">Remarks</th></tr>
+      <tr><th>BMI<br>(kg/m²)</th><th>BMI Category</th></tr></thead>
+    <?php foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $sxLabel): $n = 0; foreach ($learners as $l): if ($l['sex'] !== $sx) { continue; } $n++; $id = (int)$l['id']; $e = $existing[$id] ?? null;
         $v = $input[$id] ?? ['w' => $e ? rtrim(rtrim($e['weight_kg'], '0'), '.') : '', 'h' => $e['height_m'] ?? '', 'r' => $e['remarks'] ?? '']; ?>
-      <tr><td class="sticky-col"><?= h($l['last_name'] . ', ' . $l['first_name']) ?><?= isset($rowErrors[$id]) ? '<div class="field-error">' . h($rowErrors[$id]) . '</div>' : '' ?><?= !$l['birthdate'] ? '<div class="muted small">walang birthdate</div>' : '' ?></td>
-        <td class="ctr"><?= h(age_on($l['birthdate'], $date) ?? '') ?></td>
-        <td><input type="number" step="0.01" inputmode="decimal" name="w[<?= $id ?>]" value="<?= h($v['w']) ?>" aria-label="Timbang ni <?= h($l['last_name']) ?>"></td>
-        <td><input type="number" step="0.01" inputmode="decimal" name="h[<?= $id ?>]" value="<?= h($v['h']) ?>" aria-label="Tangkad ni <?= h($l['last_name']) ?>"></td>
-        <td class="ctr"><?= h($e['bmi'] ?? '') ?></td><td><?= h($e['bmi_category'] ?? '') ?></td><td><?= h($e['hfa_category'] ?? '') ?></td>
-        <td><input type="text" name="r[<?= $id ?>]" value="<?= h($v['r']) ?>" style="width:12rem;text-align:left" aria-label="Remarks"></td></tr>
+      <tr><td class="c"><?= $n ?></td><td class="c"><?= h($l['lrn']) ?></td>
+        <td class="name"><?= h(person_name($l)) ?><?= isset($rowErrors[$id]) ? '<div class="field-error">' . h($rowErrors[$id]) . '</div>' : '' ?><?= !$l['birthdate'] ? '<div class="muted small">walang birthdate</div>' : '' ?></td>
+        <td class="c"><?= h(fmt_date($l['birthdate'])) ?></td>
+        <td class="c"><?= h(age_on($l['birthdate'], $date) ?? '') ?></td>
+        <td class="in"><input type="number" step="0.01" inputmode="decimal" name="w[<?= $id ?>]" value="<?= h($v['w']) ?>" aria-label="Timbang ni <?= h($l['last_name']) ?>"></td>
+        <td class="in"><input type="number" step="0.01" inputmode="decimal" name="h[<?= $id ?>]" value="<?= h($v['h']) ?>" aria-label="Tangkad ni <?= h($l['last_name']) ?>"></td>
+        <td class="c"><?= $e ? h(number_format((float)$e['height_m'] ** 2, 4)) : '' ?></td>
+        <td class="c"><?= h($e['bmi'] ?? '') ?></td><td class="c"><?= h($e['bmi_category'] ?? '') ?></td><td class="c"><?= h($e['hfa_category'] ?? '') ?></td>
+        <td class="in"><input type="text" name="r[<?= $id ?>]" value="<?= h($v['r']) ?>" style="min-width:10rem" aria-label="Remarks"></td></tr>
     <?php endforeach; ?>
-    <?php if (!$learners): ?><tr><td colspan="8" class="empty">Wala pang mag-aaral sa section na ito.</td></tr><?php endif; ?>
+      <tr class="total"><td></td><td class="c"><?= $n ?></td><td colspan="10">&lt;=== TOTAL <?= $sxLabel ?></td></tr>
+    <?php endforeach; ?>
+    <?php if (!$learners): ?><tr><td colspan="12" class="empty">Wala pang mag-aaral sa section na ito.</td></tr><?php endif; ?>
   </table></div>
+  <div class="legend">BMI = weight (kg) ÷ height² (m²). Kusang kinukuwenta ang Height², BMI, BMI Category at Height-for-Age pagka-save.</div>
+  </div>
   <p style="margin-top:.8rem" class="actions"><button class="btn btn-gold">I-save</button><span class="muted small">Tangkad sa metro (hal. 1.45). Ang kategorya ay ayon sa WHO Growth Reference (5 hanggang 19 taong gulang) at nangangailangan ng birthdate.</span></p>
 </form>
 <?php page_footer();

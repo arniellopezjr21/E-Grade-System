@@ -42,23 +42,24 @@ $termTabs = [];
 foreach ($cfg['terms'] as $t => $label) { $termTabs['advisory_values.php?section=' . $sid . '&term=' . $t] = $label; }
 tabs($termTabs, 'advisory_values.php?section=' . $sid . '&term=' . $term);
 ?>
-<p class="muted small"><?php foreach ($cfg['value_marks'] as $k => $label) { echo '<strong>' . h($k) . '</strong> = ' . h($label) . ' · '; } ?>Blangko = wala pang marka.</p>
 <form method="post" id="valform">
   <?= csrf_field() ?><input type="hidden" name="section" value="<?= $sid ?>"><input type="hidden" name="term" value="<?= $term ?>">
   <p class="actions"><button type="button" class="btn btn-light" id="fillao">Gawing AO ang lahat ng blangko</button><a class="btn btn-light" href="sf9.php?section=<?= $sid ?>">Tingnan ang SF9</a></p>
-  <div class="table-wrap"><table class="gridtable">
-    <tr><th class="sticky-col" rowspan="2">Mag-aaral</th><?php foreach ($cfg['core_values'] as $core => $list) { echo '<th class="ctr" colspan="' . count($list) . '">' . h($core) . '</th>'; } ?></tr>
-    <tr><?php foreach ($behaviors as $k => [$core, $text]) { echo '<th class="ctr" title="' . h($text) . '"><abbr title="' . h($text) . '">' . h(strtoupper($k)) . '</abbr></th>'; } ?></tr>
-    <?php foreach ($learners as $l): $id = (int)$l['id']; ?>
-      <tr><td class="sticky-col"><?= h($l['last_name'] . ', ' . $l['first_name']) ?></td>
-        <?php foreach ($behaviors as $k => $x): ?><td><select name="v[<?= $id ?>][<?= $k ?>]" style="min-height:32px;padding:.15rem;width:4.2rem" aria-label="<?= h($l['last_name'] . ': ' . $x[1]) ?>"><?= options($markOpts, $vals[$id][$k] ?? '', true) ?></select></td><?php endforeach; ?></tr>
+  <div class="sheet entry">
+  <?php sf_title_block("School Form 9 (SF9) Learner's Progress Report Card", "REPORT ON LEARNER'S OBSERVED VALUES", sf_header_pairs($section, $section, ['Term' => $cfg['terms'][$term]])); ?>
+  <div class="sfgrid"><table class="sf">
+    <thead><tr><th rowspan="2">No.</th><th rowspan="2">LEARNER'S NAME<br>(Last Name, First Name, Middle Name)</th><?php foreach ($cfg['core_values'] as $core => $list) { echo '<th colspan="' . count($list) . '">' . h($core) . '</th>'; } ?></tr>
+    <tr><?php foreach ($behaviors as $k => [$core, $text]) { echo '<th style="font-weight:400;min-width:5.5rem;max-width:9rem;font-size:6.5pt">' . h($text) . '</th>'; } ?></tr></thead>
+    <?php foreach ($learners as $i => $l): $id = (int)$l['id']; ?>
+      <tr><td class="c"><?= $i + 1 ?></td><td class="name"><?= h(person_name($l)) ?></td>
+        <?php foreach ($behaviors as $k => $x): ?><td class="in"><select name="v[<?= $id ?>][<?= $k ?>]" style="text-align:center" aria-label="<?= h($l['last_name'] . ': ' . $x[1]) ?>"><?= options($markOpts, $vals[$id][$k] ?? '', true) ?></select></td><?php endforeach; ?></tr>
     <?php endforeach; ?>
-    <?php if (!$learners): ?><tr><td colspan="8" class="empty">Wala pang mag-aaral sa section na ito.</td></tr><?php endif; ?>
+    <?php if (!$learners): ?><tr><td colspan="<?= count($behaviors) + 2 ?>" class="empty">Wala pang mag-aaral sa section na ito.</td></tr><?php endif; ?>
   </table></div>
+  <div class="legend"><b>Marking:</b> <?php foreach ($cfg['value_marks'] as $k => $label) { echo '<b>' . h($k) . '</b> - ' . h($label) . ' &nbsp; '; } ?></div>
+  </div>
   <p style="margin-top:.8rem"><button class="btn btn-gold">I-save</button></p>
 </form>
-<div class="card" style="margin-top:1rem"><h2>Mga behavior statement</h2>
-  <?php foreach ($behaviors as $k => [$core, $text]) { echo '<p class="small" style="margin:0 0 .2rem"><strong>' . h(strtoupper($k)) . '</strong> (' . h($core) . '): ' . h($text) . '</p>'; } ?></div>
 <script>
 document.getElementById('fillao').addEventListener('click', function () {
   document.querySelectorAll('#valform select').forEach(function (s) { if (!s.value) { s.value = 'AO'; } });
