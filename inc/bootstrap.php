@@ -101,10 +101,11 @@ if (PHP_SAPI !== 'cli' && !in_array(basename((string)($_SERVER['SCRIPT_NAME'] ??
     }
     http_response_code(503);
     header('Retry-After: 300');
-    exit('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ina-update ang system</title>'
+    exit('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>Ina-update ang system</title>'
         . '<body style="font-family:system-ui,sans-serif;background:#f8fafc;color:#1d293d;display:grid;place-items:center;min-height:100vh;margin:0">'
         . '<div style="max-width:440px;margin:16px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;text-align:center">'
-        . '<h1 style="font-size:20px;color:#0f172b">Ina-update ang system</h1><p>May bagong bersyon na inilalagay. Ligtas ang lahat ng datos. Subukan muli pagkalipas ng ilang minuto.</p>'
+        . '<h1 style="font-size:20px;color:#0f172b">Ina-update ang system</h1><p>May bagong bersyon na inilalagay. Ligtas ang lahat ng datos.</p>'
+        . '<p><strong>Gaano katagal:</strong> karaniwang wala pang 5 minuto mula sa oras na pindutin ng SuperAdmin ang upgrade. Kusang susubok muli ang page na ito kada 1 minuto.</p>'
         . ($me
             ? '<p style="color:#62748e;font-size:14px">Naka-login ka bilang ' . h($me['full_name']) . '. Para sa SuperAdmin: mag-logout muna rito, tapos mag-login at pindutin ang "I-upgrade ang Database".</p>'
                 . '<div style="display:flex;justify-content:center">' . logout_form() . '</div>'

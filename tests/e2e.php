@@ -737,7 +737,8 @@ $pdo->prepare("DELETE FROM migrations WHERE `$migKey` = ?")->execute([$lastMig[$
 try {
     $body = $T->get('index.php');
     check('Upgrade: maintenance page (503) na may logout form at CSRF', $T->status === 503 && strpos($body, 'Ina-update ang system') !== false
-        && strpos($body, 'action="logout.php"') !== false && preg_match('/name="csrf" value="[a-f0-9]+"/', $body) === 1);
+        && strpos($body, 'action="logout.php"') !== false && preg_match('/name="csrf" value="[a-f0-9]+"/', $body) === 1
+        && strpos($body, 'Naka-login ka bilang') !== false && strpos($body, 'wala pang 5 minuto') !== false);
     $body = $T->get('login.php');
     check('Upgrade: login.php ay hindi na nagre-redirect sa naka-login na hindi admin', $T->status === 200
         && strpos(text_of($body), 'Naka-login ka bilang') !== false && strpos(text_of($body), 'Mag-logout para makapag-login ang SuperAdmin.') !== false && strpos($body, 'action="logout.php"') !== false);
