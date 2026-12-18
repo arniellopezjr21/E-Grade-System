@@ -22,6 +22,9 @@ function xc($v, string $st = 'd'): string
         $ht = preg_match('/H(\d+)/', $st, $m) ? ' height="' . $m[1] . '"' : '';
         return '<style border="thin" bgcolor="#E6E6E6"' . $ht . '><b><center><middle><wraptext>' . $s . '</wraptext></middle></center></b></style>';
     }
+    if ($has('g')) {   // banner ng bahagi (hal. SCHOLASTIC RECORD)
+        return '<style border="thin" bgcolor="#D9D9D9"><b>' . $s . '</b></style>';
+    }
     if ($has('t')) {
         return '<style font-size="14"><b><center>' . $s . '</center></b></style>';
     }
@@ -40,6 +43,8 @@ function xc($v, string $st = 'd'): string
     if ($has('d')) {
         $ht = preg_match('/H(\d+)/', $st, $m) ? ' height="' . $m[1] . '"' : '';
         $s = '<style border="thin"' . $ht . '>' . $s . '</style>';
+    } elseif (preg_match('/H(\d+)/', $st, $m)) {
+        $s = '<style height="' . $m[1] . '">' . $s . '</style>';
     }
     return $s;
 }
@@ -159,9 +164,10 @@ function xlsx_layout(array $rows, array $widths): array
 }
 
 /** Ipinapadala ang file sa browser at humihinto. $widths: numero ng column => lapad. */
-function xlsx_send(string $filename, string $sheet, array $rows, array $widths = [], array $merges = []): void
+function xlsx_send(string $filename, string $sheet, array $rows, array $widths = [], array $merges = [], $titleRows = 'auto'): void
 {
     [$rows, $auto, $titles] = xlsx_layout($rows, $widths);
+    if ($titleRows !== 'auto') { $titles = $titleRows ?: null; }   // [unang hanay, huling hanay] o false
     $x = Shuchkin\SimpleXLSXGen::fromArray($rows, mb_substr($sheet, 0, 31));
     $x->setDefaultFont('Arial')->setDefaultFontSize(9);
     $x->setPage(xlsx_page_for($sheet) + ['titles' => $titles]);
@@ -173,6 +179,27 @@ function xlsx_send(string $filename, string $sheet, array $rows, array $widths =
     }
     $x->downloadAs(preg_replace('/[^A-Za-z0-9._-]+/', '_', $filename));
     exit;
+}
+
+/**
+ * Nagdaragdag ng isang hanay na binubuo ng mga pinagsamang cell.
+ * $spans: listahan ng [teksto, bilang ng column, style]. Ang style na '' ay walang border; 'R' ay hilaw na markup.
+ * $from: unang column (1 = A).
+ */
+function xspan(array &$rows, array &$merges, array $spans, int $from = 1): void
+{
+    $rn = count($rows) + 1;
+    $line = array_fill(0, $from - 1, '');
+    $col = $from;
+    foreach ($spans as [$text, $n, $st]) {
+        for ($i = 0; $i < $n; $i++) {
+            if ($st === 'R') { $line[] = $i === 0 ? $text : ''; }   // R = hilaw na markup (nalinis na ng tumatawag)
+            else { $line[] = ($st === '' && $text === '') ? '' : xc($i === 0 ? $text : '', $st); }
+        }
+        if ($n > 1 && !($st === '' && $text === '')) { $merges[] = xcol($col) . $rn . ':' . xcol($col + $n - 1) . $rn; }
+        $col += $n;
+    }
+    $rows[] = $line;
 }
 
 /** Numero ng column (1 = A) papuntang letra. */

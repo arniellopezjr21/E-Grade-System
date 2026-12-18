@@ -28,7 +28,8 @@ if (is_post()) {
 }
 page_header('Mag-login');
 ?>
-<div class="card" style="max-width:420px;margin:2rem auto">
+<div class="login-brand"><span class="brand-mark">EG</span><div><?= h(APP_NAME) ?></div><small>Class records at DepEd School Forms (SF1–SF10)</small></div>
+<div class="card" style="max-width:420px;margin:0 auto 2rem">
   <h1>Mag-login</h1>
   <?php if ($error !== ''): ?><div class="flash flash-err"><?= h($error) ?></div><?php endif; ?>
   <form method="post">

@@ -34,29 +34,49 @@ $terms = array_values($cfg['terms']);
 
 if (get_str('format') === 'xlsx') {
     require __DIR__ . '/inc/xlsx.php';
-    $rows = [[xc($title, 't')], [xc($sub, '')], [], [xc("LEARNER'S INFORMATION", 'b')],
-        [xc('LAST NAME:', 'b'), xc($st['last_name'], ''), xc('FIRST NAME:', 'b'), xc($st['first_name'], ''), xc('NAME EXT.:', 'b'), xc($st['name_ext'], ''), xc('MIDDLE NAME:', 'b'), xc($st['middle_name'], '')],
-        [xc('LRN:', 'b'), xc($st['lrn'], ''), xc('Birthdate:', 'b'), xc(fmt_date($st['birthdate']), ''), xc('Sex:', 'b'), xc($st['sex'], '')], [],
-        [xc('ELIGIBILITY FOR ENROLMENT', 'b')]];
-    foreach (sf10_eligibility_fields() as $k => $label) { $rows[] = [xc($label . ':', ''), xc($elig[$k] ?? '', '')]; }
+    // 12 column: A = malapad (30), B hanggang L = tig-9.5. Lahat ng bahagi ay pinagsamang cell sa grid na ito.
+    $rows = [[xc($title, 't')], ['<center><i>' . xt($sub) . '</i></center>'], []];
+    $mer = [];
+    $nt = count($terms);
+    xspan($rows, $mer, [["LEARNER'S INFORMATION", 12, 'g']]);
+    xspan($rows, $mer, [['LAST NAME: ' . $st['last_name'], 3, 'd'], ['FIRST NAME: ' . $st['first_name'], 4, 'd'], ['NAME EXTN. (Jr, I, II): ' . $st['name_ext'], 2, 'dw'], ['MIDDLE NAME: ' . $st['middle_name'], 3, 'd']]);
+    xspan($rows, $mer, [['Learner Reference Number (LRN): ' . $st['lrn'], 3, 'd'], ['Birthdate (mm/dd/yyyy): ' . fmt_date($st['birthdate']), 4, 'd'], ['Sex: ' . $st['sex'], 5, 'd']]);
     $rows[] = [];
-    $rows[] = [xc('SCHOLASTIC RECORD', 'b')];
+    xspan($rows, $mer, [['ELIGIBILITY FOR ENROLMENT', 12, 'g']]);
+    foreach (array_chunk(sf10_eligibility_fields(), 2, true) as $pair) {
+        $spans = [];
+        foreach ($pair as $k => $label) { $spans[] = [$label . ': ' . ($elig[$k] ?? ''), count($pair) === 1 ? 12 : ($spans ? 7 : 5), 'dw']; }
+        xspan($rows, $mer, $spans);
+    }
+    $rows[] = [];
+    xspan($rows, $mer, [['SCHOLASTIC RECORD', 12, 'g']]);
     foreach ($blocks as $b) {
         $rows[] = [];
-        $rows[] = [xc('School:', 'b'), xc($b['school'], ''), xc('School ID:', 'b'), xc($b['school_code'], ''), xc('District:', 'b'), xc($b['district'], ''), xc('Division:', 'b'), xc($b['division'], ''), xc('Region:', 'b'), xc($b['region'], '')];
-        $rows[] = [xc('Classified as Grade:', 'b'), xc($b['grade'], ''), xc('Section:', 'b'), xc($b['section'], ''), xc('School Year:', 'b'), xc($b['sy'], ''), xc('Name of Adviser/Teacher:', 'b'), xc($b['adviser'], '')];
-        $rows[] = xrow(array_merge(['LEARNING AREAS'], $terms, ['FINAL RATING', 'REMARKS']), 'h');
-        foreach ($b['rows'] as $r) { $rows[] = array_merge([xc(($r[4] ? '    ' : '') . $r[0])], xrow(array_merge($r[1], [$r[2], $r[3]]), 'dc')); }
-        $rows[] = array_merge([xc('General Average', 'db')], xrow(array_merge(array_fill(0, count($terms), ''), [$b['ga'], $b['action']]), 'dbc'));
+        xspan($rows, $mer, [['School: ' . $b['school'], 5, 'd'], ['School ID: ' . $b['school_code'], 3, 'd'], ['District: ' . $b['district'], 4, 'd']]);
+        xspan($rows, $mer, [['Division: ' . $b['division'], 5, 'd'], ['Region: ' . $b['region'], 3, 'd'], ['School Year: ' . $b['sy'], 4, 'd']]);
+        xspan($rows, $mer, [['Classified as Grade: ' . $b['grade'], 1, 'd'], ['Section: ' . $b['section'], 4, 'd'], ['Name of Adviser/Teacher: ' . $b['adviser'], 4, 'd'], ['Signature:', 3, 'd']]);
+        $areaSpan = 12 - $nt - 5;   // natitira para sa Learning Areas
+        xspan($rows, $mer, array_merge([['LEARNING AREAS', $areaSpan, 'hH24']], array_map(fn($t) => [$t, 1, 'hH24'], $terms), [['FINAL RATING', 2, 'hH24'], ['REMARKS', 3, 'hH24']]));
+        foreach ($b['rows'] as $r) {
+            xspan($rows, $mer, array_merge([[($r[4] ? '      ' : '') . $r[0], $areaSpan, 'd']], array_map(fn($v) => [$v, 1, 'dc'], $r[1]), [[$r[2], 2, 'dc'], [$r[3], 3, 'dc']]));
+        }
+        xspan($rows, $mer, array_merge([['General Average', $areaSpan, 'db']], array_fill(0, $nt, ['', 1, 'd']), [[$b['ga'], 2, 'dbc'], [$b['action'], 3, 'dbcw']]));
         if ($b['remedials']) {
-            $rows[] = xrow(['Remedial Classes: Learning Areas', 'Conducted from', 'to', 'Final Rating', 'Remedial Class Mark', 'Recomputed Final Grade', 'Remarks'], 'h');
-            foreach ($b['remedials'] as $r) { $rows[] = xrow([$r['area'], fmt_date($r['from']), fmt_date($r['to']), $r['final'], $r['mark'], $r['recomputed'], $r['remarks']], 'dc'); }
+            xspan($rows, $mer, [['Remedial Classes: Learning Areas', 3, 'hH36'], ['Conducted from', 2, 'hH36'], ['to', 2, 'hH36'], ['Final Rating', 1, 'hH36'], ['Remedial Class Mark', 1, 'hH36'], ['Recomputed Final Grade', 1, 'hH36'], ['Remarks', 2, 'hH36']]);
+            foreach ($b['remedials'] as $r) {
+                xspan($rows, $mer, [[$r['area'], 3, 'd'], [fmt_date($r['from']), 2, 'dc'], [fmt_date($r['to']), 2, 'dc'], [$r['final'], 1, 'dc'], [$r['mark'], 1, 'dc'], [$r['recomputed'], 1, 'dc'], [$r['remarks'], 2, 'dc']]);
+            }
         }
     }
     $rows[] = [];
-    $rows[] = [xc('CERTIFICATION: I CERTIFY that this is a true record of ' . person_name($st) . ' with LRN ' . $st['lrn'] . '.', '')];
-    $rows[] = [xc('School Head: ' . $section['head_name'], 'b')];
-    xlsx_send('SF10_' . $st['last_name'] . '_' . $st['lrn'] . '.xlsx', 'SF10', $rows, [1 => 36, 2 => 18, 3 => 14, 4 => 14, 5 => 16, 6 => 18, 7 => 22, 8 => 18, 9 => 10, 10 => 14]);
+    xspan($rows, $mer, [['CERTIFICATION', 12, 'g']]);
+    xspan($rows, $mer, [['I CERTIFY that this is a true record of ' . person_name($st) . ' with LRN ' . $st['lrn'] . ' and that he/she is eligible for admission to Grade ________.', 12, 'dwH28']]);
+    xspan($rows, $mer, [['Name of School: ' . $section['school_name'], 5, 'd'], ['School ID: ' . $section['school_code'], 3, 'd'], ['Last School Year Attended: ' . $section['school_year'], 4, 'd']]);
+    $rows[] = [];
+    $rows[] = [];
+    xspan($rows, $mer, [['<center>' . xt(date('m/d/Y')) . '</center>', 2, 'R'], ['', 2, ''], ['<center><b>' . xt(mb_strtoupper($section['head_name'])) . '</b></center>', 5, 'R'], ['', 1, ''], ['', 2, '']]);
+    xspan($rows, $mer, [['<center>Date</center>', 2, 'R'], ['', 2, ''], ['<center>Signature of Principal/School Head over Printed Name</center>', 5, 'R'], ['', 1, ''], ['<center>(Affix School Seal here)</center>', 2, 'R']]);
+    xlsx_send('SF10_' . $st['last_name'] . '_' . $st['lrn'] . '.xlsx', 'SF10', $rows, [1 => 30] + array_fill(2, 11, 9.5), array_merge(['A1:L1', 'A2:L2'], $mer), false);
 }
 
 page_header('SF10 · ' . person_name($st), ['print' => 'A4 portrait', 'margin' => '9mm']);

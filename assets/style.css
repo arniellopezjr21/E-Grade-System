@@ -136,11 +136,59 @@ th.sticky-col { background: #eef2f8; }
 .sheet, .sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page-break { break-after: page; }
 
+.mainnav { flex-wrap: nowrap; min-width: 0; }
+.mainnav a { font-size: .9rem; white-space: nowrap; padding: .4rem .5rem; }
+.nav-user { flex-wrap: nowrap; white-space: nowrap; }
+.topbar-in { flex-wrap: nowrap; }
+.nav-user .who { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-in { max-width: 1400px; }
+.table-wrap tr:hover td { background: #f8fafd; }
+.table-wrap .gridtable tr:hover td { background: inherit; }
+.grid .card { display: flex; flex-direction: column; transition: box-shadow .15s, border-color .15s; }
+.grid .card:hover { border-color: #b9c2cf; box-shadow: 0 2px 8px rgba(11,37,69,.08); }
+.grid .card > .btn, .grid .card > .actions { margin-top: auto; align-self: flex-start; }
+.grid .card > p { flex: 0 0 auto; }
+.grid .card.off { background: #f7f8fb; border-style: dashed; }
+.grid .card.off h2 { color: var(--muted); }
+.grid .card .actions .btn { white-space: nowrap; }
+.login-brand { text-align: center; margin: 1.5rem 0 1rem; }
+.login-brand .brand-mark { display: inline-block; font-size: 1.4rem; font-weight: 800; padding: .35rem .7rem; border-radius: 10px; background: var(--gold); color: var(--navy); }
+.login-brand div { font-weight: 700; color: var(--navy); font-size: 1.15rem; margin-top: .5rem; }
+.login-brand small { color: var(--muted); }
+
+/* Sa telepono: ang mga listahan ay nagiging card kada hanay (inilalagay ng app.js ang .stack at data-label) */
+@media (max-width: 640px) {
+  .table-wrap table.stack, .table-wrap table.stack tbody, .table-wrap table.stack tr, .table-wrap table.stack td { display: block; width: 100%; }
+  .table-wrap table.stack tr.hdr { display: none; }
+  .table-wrap table.stack tr { padding: .55rem .7rem; border-bottom: 1px solid var(--line); }
+  .table-wrap table.stack tr:last-child { border-bottom: 0; }
+  .table-wrap table.stack td { border: 0; padding: .12rem 0; text-align: left; }
+  .table-wrap table.stack td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: .8rem; font-weight: 600; }
+  .table-wrap table.stack tr { display: flex; flex-direction: column; }
+  .table-wrap table.stack td.ttl { order: -1; font-weight: 700; color: var(--navy); font-size: 1rem; }
+  .table-wrap table.stack td.ttl::before { content: none !important; }
+  .table-wrap table.stack td.actions, .table-wrap table.stack td:last-child:not([data-label]) { margin-top: .35rem; }
+  .table-wrap table.stack td:empty { display: none; }
+  .table-wrap table.stack.numfirst td:first-child { display: none; }
+
+  .head-row .btn { flex: 0 0 auto; }
+}
+@media (max-width: 1340px) { .nav-many .nav-user .who { display: none; } }
+@media (max-width: 1180px) {
+  .nav-many .topbar-in, .nav-many .mainnav, .nav-many .nav-user { flex-wrap: wrap; }
+  .nav-many .nav-toggle { display: block; }
+  .nav-many .mainnav { display: none; flex-direction: column; align-items: stretch; width: 100%; }
+  .nav-many .mainnav.open { display: flex; }
+  .nav-many .mainnav a { padding: .65rem .6rem; font-size: 1rem; }
+  .nav-many .nav-user { margin: .4rem 0 0; }
+  .nav-many .nav-user .who { display: inline; }
+}
 @media (max-width: 760px) {
+  .topbar-in, .mainnav, .nav-user { flex-wrap: wrap; }
   .nav-toggle { display: block; }
   .mainnav { display: none; flex-direction: column; align-items: stretch; width: 100%; }
   .mainnav.open { display: flex; }
-  .mainnav a { padding: .65rem .6rem; }
+  .mainnav a { padding: .65rem .6rem; font-size: 1rem; }
   .nav-user { margin: .4rem 0 0; }
   main { padding: .75rem; }
   body.has-sheet main { padding: .5rem; }

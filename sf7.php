@@ -42,26 +42,47 @@ $heads = ['Employee No. (or Tax Identification Number - T.I.N.)', 'Name of Schoo
 if (get_str('format') === 'xlsx') {
     require __DIR__ . '/inc/xlsx.php';
     $rows = xlsx_header_rows($title, $sub, $pairs);
-    $rows[] = xrow(['(A) Nationally-Funded Teaching Related Items: Title of Plantilla Position', 'Number of Incumbent'], 'h');
-    foreach ($A as $pos => $n) { $rows[] = xrow([$pos, $n]); }
-    $rows[] = xrow(['(B) Nationally-Funded Non Teaching Items: Title of Plantilla Position', 'Number of Incumbent'], 'h');
-    foreach ($B as $pos => $n) { $rows[] = xrow([$pos, $n]); }
-    $rows[] = xrow(['(C) Other Appointments and Funding Sources: Title of Designation', 'Appointment (Contractual, Substitute, Volunteer, others)', 'Fund Source', 'Teaching', 'Non-Teaching'], 'h');
-    foreach ($C as $k => $n) { $rows[] = xrow(array_merge(explode('|', $k), [$n['t'], $n['n']])); }
+    // Tatlong maliit na table na magkakatabi gaya ng opisyal na form: (A) A:C, (B) E:G, (C) I:O
+    $mer = [];
+    $ta = [['(A) Nationally-Funded Teaching Related Items', 3, 'hH30']];
+    $ta2 = [['Title of Plantilla Position', 2, 'hH36'], ['Number of Incumbent', 1, 'hH36']];
+    $tb = [['(B) Nationally-Funded Non Teaching Items', 3, 'hH30']];
+    $tc = [['(C) Other Appointments and Funding Sources', 7, 'hH30']];
+    $tc2 = [['Title of Designation', 2, 'hH36'], ['Appointment (Contractual, Substitute, Volunteer, others)', 2, 'hH36'], ['Fund Source', 1, 'hH36'], ['No. of Incumbent: Teaching', 1, 'hH36'], ['No. of Incumbent: Non-Teaching', 1, 'hH36']];
+    $gap = [['', 1, '']];
+    xspan($rows, $mer, array_merge($ta, $gap, $tb, $gap, $tc));
+    xspan($rows, $mer, array_merge($ta2, $gap, $ta2, $gap, $tc2));
+    $la = []; $lb = []; $lc = [];
+    foreach ($A as $pos => $n) { $la[] = [[$pos, 2, 'd'], [$n, 1, 'dc']]; }
+    foreach ($B as $pos => $n) { $lb[] = [[$pos, 2, 'd'], [$n, 1, 'dc']]; }
+    foreach ($C as $k => $n) { [$pos, $app, $fund] = explode('|', $k); $lc[] = [[$pos, 2, 'dw'], [$app, 2, 'dw'], [$fund, 1, 'dw'], [$n['t'], 1, 'dc'], [$n['n'], 1, 'dc']]; }
+    $blankAB = [['', 2, 'd'], ['', 1, 'd']];
+    $blankC = [['', 2, 'd'], ['', 2, 'd'], ['', 1, 'd'], ['', 1, 'd'], ['', 1, 'd']];
+    for ($i = 0, $m = max(3, count($la), count($lb), count($lc)); $i < $m; $i++) {
+        xspan($rows, $mer, array_merge($la[$i] ?? $blankAB, $gap, $lb[$i] ?? $blankAB, $gap, $lc[$i] ?? $blankC));
+    }
     $rows[] = [];
-    $rows[] = xrow($heads, 'h');
+    $hdr = count($rows) + 1;
+    $rows[] = xrow($heads, 'hH48');
     foreach ($people as $p) {
         $mine = $loads[(int)$p['id']] ?? [[]];
         $total = array_sum(array_column($loads[(int)$p['id']] ?? [], 'minutes_per_week'));
+        $first = count($rows) + 1;
         foreach ($mine as $i => $l) {
             $base = $i === 0 ? [$p['employee_no'], $p['full_name'], $p['sex'], $p['fund_source'], $p['position'], $p['appointment'], $p['highest_degree'], $p['major'], $p['minor']] : array_fill(0, 9, '');
             $subj = trim(($l['subject'] ?? '') . ($i === 0 && $assign($p) !== '' ? ' | ' . $assign($p) : ''), ' |');
-            $rows[] = xrow(array_merge($base, [$subj, $l['days'] ?? '', $t5($l['time_from'] ?? null), $t5($l['time_to'] ?? null), $i === 0 && $total ? $total : '', $i === 0 ? $p['remarks'] : '']), 'dw');
+            $rows[] = array_merge(xrow($base, 'dw'), [xc($subj, 'dw'), xc($l['days'] ?? '', 'dc'), xc($t5($l['time_from'] ?? null), 'dc'), xc($t5($l['time_to'] ?? null), 'dc'), xc($i === 0 && $total ? $total : '', 'dc'), xc($i === 0 ? $p['remarks'] : '', 'dw')]);
+        }
+        $lastRow = count($rows);
+        if ($lastRow > $first) {   // isang tao, maraming load: pagsamahin pababa ang mga detalye niya
+            foreach ([1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15] as $cn) { $mer[] = xcol($cn) . $first . ':' . xcol($cn) . $lastRow; }
         }
     }
     $rows[] = [];
-    $rows[] = [xc('Updated as of: ' . date('m/d/Y'), ''), '', '', xc('Prepared by: ' . $school['head_name'] . ' (Signature of School Head over Printed Name)', '')];
-    xlsx_send('SF7_' . $school['school_code'] . '_' . $sy . '.xlsx', 'SF7', $rows, [1 => 22, 2 => 30, 3 => 12, 4 => 16, 5 => 20, 6 => 20, 7 => 18, 8 => 18, 9 => 14, 10 => 44, 11 => 10, 12 => 11, 13 => 11, 14 => 14, 15 => 26]);
+    $rows[] = [];
+    xspan($rows, $mer, [['GUIDELINES: 1. This form shall be accomplished at the beginning of the school year by the school head. In case of movement of teachers and personnel during the school year, an updated Form 7 must be submitted to the Division Office.', 9, 'wH26'], ['', 1, ''], ['<center><b>' . xt(mb_strtoupper($school['head_name'])) . '</b></center>', 5, 'R']], 1);
+    xspan($rows, $mer, [['Updated as of: ' . date('m/d/Y'), 9, ''], ['', 1, ''], ['<center>(Signature of School Head over Printed Name)</center>', 5, 'R']], 1);
+    xlsx_send('SF7_' . $school['school_code'] . '_' . $sy . '.xlsx', 'SF7', $rows, [1 => 22, 2 => 30, 3 => 12, 4 => 16, 5 => 20, 6 => 20, 7 => 18, 8 => 18, 9 => 14, 10 => 44, 11 => 10, 12 => 11, 13 => 11, 14 => 14, 15 => 26], $mer, [$hdr, $hdr]);
 }
 
 page_header('SF7 · ' . $school['name'], ['print' => 'legal landscape', 'margin' => '7mm']);

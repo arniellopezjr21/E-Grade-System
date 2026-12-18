@@ -34,12 +34,12 @@ function page_header(string $title, array $opts = []): void
     echo '<!doctype html><html lang="fil"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . ' · ' . h(APP_NAME) . '</title>';
-    echo '<link rel="stylesheet" href="assets/style.css?v=5">';
+    echo '<link rel="stylesheet" href="assets/style.css?v=6">';
     if (!empty($opts['print'])) {
         echo '<style>@page { size: ' . h($opts['print']) . '; margin: ' . h($opts['margin'] ?? '8mm') . '; }</style>';
     }
     echo '</head><body class="' . (!empty($opts['print']) ? 'has-sheet' : '') . '">';
-    echo '<header class="topbar no-print"><div class="topbar-in">';
+    echo '<header class="topbar no-print' . ($u && count($nav) > 5 ? ' nav-many' : '') . '"><div class="topbar-in">';
     echo '<a class="brand" href="index.php"><span class="brand-mark">EG</span><span>E-Grade System</span></a>';
     if ($u) {
         echo '<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mainnav">Menu</button>';
@@ -48,7 +48,7 @@ function page_header(string $title, array $opts = []): void
             $on = $self === $href || (isset($groups[$href]) && preg_match($groups[$href], $self));
             echo '<a href="' . h($href) . '"' . ($on ? ' class="on" aria-current="page"' : '') . '>' . h($label) . '</a>';
         }
-        echo '<span class="nav-user">' . h($u['full_name']) . ' <a href="password.php">Password</a> ';
+        echo '<span class="nav-user"><span class="who" title="' . h($u['full_name']) . '">' . h($u['full_name']) . '</span> <a href="password.php">Password</a> ';
         echo '<form method="post" action="logout.php" class="inline">' . csrf_field() . '<button class="linklike">Mag-logout</button></form></span>';
         echo '</nav>';
     }
@@ -62,7 +62,7 @@ function page_header(string $title, array $opts = []): void
 function page_footer(): void
 {
     echo '</main><footer class="foot no-print">' . h(APP_NAME) . ' · v' . h(APP_VERSION) . '</footer>';
-    echo '<script src="assets/app.js?v=3"></script></body></html>';
+    echo '<script src="assets/app.js?v=4"></script></body></html>';
 }
 
 /** Mga tab (mga link sa magkakaugnay na page). $tabs: href => label. */

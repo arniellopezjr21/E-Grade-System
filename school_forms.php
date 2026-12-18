@@ -67,12 +67,12 @@ foreach ($cfg['forms'] as $key => [$code, $name, $scope, $needs]) {
     if ($params !== null && in_array('month', $needs, true)) { $params['month'] = $ym; $note .= ' · ' . $months[$ym]; }
     if ($params !== null && in_array('semester', $needs, true)) { $params['semester'] = $sem; $note .= ' · Sem ' . $sem; }
     $shown++;
-    echo '<div class="card"><h2><span class="tag tag-gold">' . h($code) . '</span> ' . h($name) . '</h2><p class="muted small">' . h($note) . '</p>';
+    echo '<div class="card' . ($params === null ? ' off' : '') . '"><h2><span class="tag tag-gold">' . h($code) . '</span> ' . h($name) . '</h2><p class="muted small">' . h($note) . '</p>';
     if ($params !== null) {
         $qs = h(http_build_query($params));
         $xl = in_array($key, ['sf9'], true) ? $qs . '&amp;all=1' : $qs;
         echo '<div class="actions"><a class="btn" href="' . $key . '.php?' . $qs . '">Tingnan / I-print</a>';
-        if ($key !== 'sf10') { echo '<a class="btn btn-gold" href="' . $key . '.php?' . $xl . '&amp;format=xlsx">I-download (Excel)</a>'; }
+        if ($key !== 'sf10') { echo '<a class="btn btn-gold" href="' . $key . '.php?' . $xl . '&amp;format=xlsx">Excel</a>'; }
         echo '</div>';
         if ($key === 'sf9') { echo '<p class="small" style="margin:.5rem 0 0"><a href="sf9.php?' . $qs . '&amp;all=1">I-print lahat</a> · <a href="advisory_values.php?' . $qs . '">Core Values</a></p>'; }
         if ($key === 'sf10') { echo '<p class="small muted" style="margin:.5rem 0 0">Kada mag-aaral ang Excel; nasa listahan.</p>'; }

@@ -9,7 +9,7 @@ date_default_timezone_set('Asia/Manila');
 mb_internal_encoding('UTF-8');
 define('APP_ROOT', dirname(__DIR__));
 define('APP_NAME', 'Multi-School E-Grade System');
-define('APP_VERSION', '1.6');
+define('APP_VERSION', '1.7');
 
 require_once __DIR__ . '/config_path.php';
 $configFile = egrade_config_path(APP_ROOT);
