@@ -9,9 +9,17 @@ $classCount = is_admin($u)
 $sections = user_has_k12($u) ? sections_for_user($u) : [];
 
 page_header('Dashboard');
-echo '<h1>Magandang araw, ' . h($u['full_name']) . '</h1>';
 $roleLabel = ['superadmin' => 'SuperAdmin', 'school_head' => 'School Head', 'teacher' => 'Teacher'][$u['role']];
-echo '<p class="muted">' . h($roleLabel) . ($u['school_name'] ? ' · ' . h($u['school_name']) : '') . '</p>';
+// Kabuuang naka-enrol sa mga section na nakikita ng user (hindi kasama ang lumipat at nag-drop)
+$enr = ['M' => 0, 'F' => 0];
+if ($sections) {
+    $ids = array_map(fn($s) => (int)$s['id'], $sections);
+    foreach (q("SELECT st.sex, COUNT(*) AS n FROM enrolments e JOIN students st ON st.id = e.student_id
+                WHERE e.section_id IN (" . in_marks($ids) . ") AND e.status NOT IN ('transferred_out','dropped') GROUP BY st.sex", $ids) as $r) { $enr[$r['sex']] = (int)$r['n']; }
+}
+$stats = user_has_k12($u) ? [['Kabuuang naka-enrol', $enr['M'] + $enr['F'], 'green'], ['Lalaki', $enr['M'], 'blue'], ['Babae', $enr['F'], 'pink']] : [];
+hero($roleLabel, 'Magandang araw, ' . $u['full_name'], $u['school_name'] ?: 'Lahat ng paaralan',
+    '<a class="btn btn-hero" href="' . (user_has_k12($u) ? 'advisory.php' : 'classes.php') . '">' . icon('arrow') . (user_has_k12($u) ? 'Buksan ang mga section' : 'Buksan ang mga klase') . '</a>', $stats);
 echo '<div class="grid">';
 echo '<div class="card"><h2>Mga Klase</h2><p>' . $classCount . ' na subject class' . (is_admin($u) ? ' sa lahat ng paaralan' : ' mo') . '.</p><a class="btn" href="classes.php">Buksan</a></div>';
 if (user_has_k12($u)) {

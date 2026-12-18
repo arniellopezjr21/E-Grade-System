@@ -1,12 +1,45 @@
-// Maliit na script: mobile menu at kumpirmasyon bago magbura.
+// Maliit na script: drawer sa kanan, "More" sa top bar, at kumpirmasyon bago magbura.
 document.addEventListener('click', function (e) {
   var t = e.target.closest('.nav-toggle');
-  if (t) {
-    var nav = document.getElementById('mainnav');
-    var open = nav.classList.toggle('open');
-    t.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (t) { document.body.classList.add('drawer-open'); t.setAttribute('aria-expanded', 'true'); return; }
+  if (e.target.closest('[data-drawer-close]')) {
+    document.body.classList.remove('drawer-open');
+    var nt = document.querySelector('.nav-toggle'); if (nt) { nt.setAttribute('aria-expanded', 'false'); }
+    return;
   }
+  var more = document.querySelector('.nav-more');
+  if (more) {
+    var btn = e.target.closest('.nav-more > button');
+    var open = btn ? !more.classList.contains('open') : false;
+    more.classList.toggle('open', open);
+    more.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  var m = e.target.closest('[data-modal]');
+  if (m) { var d = document.getElementById(m.getAttribute('data-modal')); if (d && d.showModal) { e.preventDefault(); d.showModal(); } }
+  var c = e.target.closest('[data-modal-close]');
+  if (c) { var dl = c.closest('dialog'); if (dl) { dl.close(); } }
 });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('drawer-open'); } });
+// Kapag hindi kasya ang mga item ng top bar, inililipat ang mga sobra sa "More".
+(function () {
+  var nav = document.getElementById('mainnav');
+  if (!nav) { return; }
+  var more = nav.querySelector('.nav-more'), menu = more.querySelector('.more-menu');
+  function fit() {
+    while (menu.firstChild) { nav.insertBefore(menu.firstChild, more); }
+    more.classList.remove('has');
+    if (nav.offsetParent === null) { return; }
+    var links = function () { return Array.prototype.filter.call(nav.children, function (c) { return c.tagName === 'A'; }); };
+    var guard = 20;
+    while (nav.scrollWidth > nav.clientWidth + 1 && links().length > 1 && guard--) {
+      more.classList.add('has');
+      var l = links(); menu.insertBefore(l[l.length - 1], menu.firstChild);
+    }
+    if (menu.querySelector('a.on')) { more.querySelector('button').style.background = '#1c398e'; } else { more.querySelector('button').style.background = ''; }
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
 document.addEventListener('submit', function (e) {
   var msg = e.target.getAttribute('data-confirm');
   if (msg && !window.confirm(msg)) { e.preventDefault(); }
