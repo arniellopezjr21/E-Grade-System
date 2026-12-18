@@ -3,7 +3,7 @@
 $items = q('SELECT i.*, (SELECT COUNT(*) FROM scores s WHERE s.item_id = i.id) AS n FROM items i WHERE i.class_id = ? ORDER BY i.term, i.component, i.item_date, i.id', [$cid])->fetchAll();
 $selTerm = (int)($_POST['term'] ?? ($_GET['term'] ?? 1));
 ?>
-<?php if ($locked): ?><div class="card" style="background:#fffbeb;border-color:#ffd230"><?= icon('lock') ?> Naka-lock ang class record. I-unlock sa tab na "Ayos at Ulat" para makapagbago.</div><?php endif; ?>
+<?php if ($locked): ?><div class="card" data-tone="warn"><?= icon('lock') ?> Naka-lock ang class record. I-unlock sa tab na "Ayos at Ulat" para makapagbago.</div><?php endif; ?>
 <form method="post" class="card" novalidate>
   <h2>Magdagdag ng gawain</h2>
   <?= csrf_field() ?><input type="hidden" name="id" value="<?= $cid ?>"><input type="hidden" name="action" value="add_item">

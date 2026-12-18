@@ -271,8 +271,7 @@ foreach ($views as $k => $label) {
 tabs($tabLinks, 'class.php?id=' . $cid . '&view=' . $view);
 if (in_array($view, ['items', 'scores', 'grades'], true) && !q('SELECT 1 FROM learners WHERE class_id = ? LIMIT 1', [$cid])->fetch()) {
     // Hindi mabubuksan ang class record hangga't walang learner
-    empty_state('Wala pang learner sa class record na ito', $class['section_id'] ? 'Magdagdag muna ng learners sa section. Kusang mapupunta sila rito.' : 'Magdagdag muna ng mga mag-aaral sa tab na "Mga Mag-aaral".',
-        $class['section_id'] ? '<a class="btn" href="advisory_students.php?section=' . (int)$class['section_id'] . '">Learners ng section</a>' : '<a class="btn" href="class.php?id=' . $cid . '&view=learners">Mga Mag-aaral</a>', 'users');
+    empty_state('users', 'Wala pang learner sa class record na ito', $class['section_id'] ? 'Magdagdag muna ng learners sa section. Kusang mapupunta sila rito.' : 'Magdagdag muna ng mga mag-aaral sa tab na "Mga Mag-aaral".', $class['section_id'] ? '<a class="btn" href="advisory_students.php?section=' . (int)$class['section_id'] . '">Learners ng section</a>' : '<a class="btn" href="class.php?id=' . $cid . '&view=learners">Mga Mag-aaral</a>');
     page_footer();
     exit;
 }

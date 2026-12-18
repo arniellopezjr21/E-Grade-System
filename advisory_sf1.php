@@ -179,7 +179,7 @@ if (!$preview) {
     foreach ($preview['rows'] as $r) {
         [$clean, $existing, $err] = sf1_check($r['d'], $schoolId, $section['school_year'], $seen);
         $err ? $bad++ : $ok++;
-        $out .= '<tr' . ($err ? ' style="background:#fef2f2"' : '') . '><td class="num">' . (int)$r['row'] . '</td><td>' . h($clean['lrn']) . '</td><td>' . h($clean['last_name'] . ', ' . $clean['first_name'] . ' ' . $clean['middle_name']) . '</td><td>' . h($clean['sex']) . '</td><td>' . h(fmt_date($clean['birthdate'])) . '</td><td>'
+        $out .= '<tr' . ($err ? ' data-tone="err"' : '') . '><td class="num">' . (int)$r['row'] . '</td><td>' . h($clean['lrn']) . '</td><td>' . h($clean['last_name'] . ', ' . $clean['first_name'] . ' ' . $clean['middle_name']) . '</td><td>' . h($clean['sex']) . '</td><td>' . h(fmt_date($clean['birthdate'])) . '</td><td>'
             . ($err ? '<span class="tag tag-err">Lalaktawan</span> <span class="small">' . h(implode(' ', $err)) . '</span>' : '<span class="tag tag-ok">' . ($existing ? 'Dating learner, ie-enrol' : 'Bago') . '</span>') . '</td></tr>';
     }
     echo '<div class="card"><h2>Preview: ' . h($preview['file']) . '</h2><p class="muted">Nakita ang header sa hanay ' . (int)$preview['header'] . '. Mga column na nabasa: ' . h(implode(', ', array_map(fn($c) => $c === 'fullname' ? 'name' : $c, $preview['cols']))) . '.</p>'

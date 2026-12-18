@@ -46,7 +46,7 @@ else { echo '<input type="hidden" name="section" value="' . $detailId . '">'; }
 echo '<noscript><button class="btn btn-light">Ipakita</button></noscript></form><span class="muted small">A4, landscape.</span></div>';
 
 if (!$sections) {
-    empty_state('Wala pang section sa SY ' . $sy, 'Gumawa muna ng mga section at subject para may ma-consolidate.', '<a class="btn" href="advisory.php?list=1">Mga Advisory</a>', 'chart');
+    empty_state('chart', 'Wala pang section sa SY ' . $sy, 'Gumawa muna ng mga section at subject para may ma-consolidate.', '<a class="btn" href="advisory.php?list=1">Mga Advisory</a>');
     page_footer();
     exit;
 }

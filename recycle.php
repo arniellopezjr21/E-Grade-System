@@ -40,7 +40,7 @@ page_header('Recycle Bin');
 hero('Kaligtasan ng datos', 'Recycle Bin', 'Dito napupunta ang mga binurang class record, learner at section. Puwedeng ibalik anumang oras; walang napapatungan sa pagbabalik.',
     is_admin($u) ? '<a class="btn btn-hero" href="backup.php">' . icon('db') . 'Backup ng database</a>' : '', [['Nasa Recycle Bin', count($rows), 'slate']]);
 if (!$rows) {
-    empty_state('Walang laman ang Recycle Bin', 'Kapag may binura kang class record, learner o section, dito ito mapupunta.', '', 'trash');
+    empty_state('trash', 'Walang laman ang Recycle Bin', 'Kapag may binura kang class record, learner o section, dito ito mapupunta.');
 } else {
     echo '<div class="table-wrap"><table><tr><th>Binura</th><th>Uri</th>' . (is_admin($u) ? '<th>Paaralan</th>' : '') . '<th>Binura ni</th><th>Kailan</th><th></th></tr>';
     foreach ($rows as $r) {

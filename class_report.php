@@ -35,7 +35,7 @@ if ($type === 'sheet') {
 }
 echo '<span class="muted small">Sa print dialog: piliin ang A4 at Landscape.</span></div>';
 if (!$rec['learners']) {
-    empty_state('Wala pang mag-aaral sa class record na ito', 'Magdagdag muna ng mga mag-aaral para may mailabas na ulat.', '<a class="btn" href="class.php?id=' . $cid . '&view=learners">Mga Mag-aaral</a>');
+    empty_state('inbox', 'Wala pang mag-aaral sa class record na ito', 'Magdagdag muna ng mga mag-aaral para may mailabas na ulat.', '<a class="btn" href="class.php?id=' . $cid . '&view=learners">Mga Mag-aaral</a>');
     page_footer();
     exit;
 }

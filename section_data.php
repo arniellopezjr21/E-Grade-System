@@ -174,7 +174,7 @@ page_header('Export / Import · ' . section_title($section));
 advisory_nav($section, 'advisory_subjects.php');
 if ($error !== '') { echo '<div class="flash flash-err">' . h($error) . '</div>'; }
 if ($report) {
-    echo '<div class="card" style="background:#ecfdf5;border-color:#5ee9b5"><h2>Tapos ang pagsasanib</h2><p>Naidagdag: ' . (int)$report['students'] . ' bagong learner ng paaralan · ' . (int)$report['enrolled'] . ' na in-enrol sa section · ' . (int)$report['classes'] . ' subject · '
+    echo '<div class="card" data-tone="ok"><h2>Tapos ang pagsasanib</h2><p>Naidagdag: ' . (int)$report['students'] . ' bagong learner ng paaralan · ' . (int)$report['enrolled'] . ' na in-enrol sa section · ' . (int)$report['classes'] . ' subject · '
         . (int)$report['items'] . ' gawain · ' . (int)$report['learners'] . ' learner sa class record · ' . (int)$report['scores'] . ' iskor · ' . (int)$report['overrides'] . ' manual na marka.</p>'
         . '<p><strong>' . (int)$report['kept'] . '</strong> na iskor ang may laman na sa system kaya pinanatili (hindi pinalitan).</p>';
     if ($report['notes']) { echo '<ul class="small">'; foreach (array_slice($report['notes'], 0, 30) as $n) { echo '<li>' . h($n) . '</li>'; } echo '</ul>'; }

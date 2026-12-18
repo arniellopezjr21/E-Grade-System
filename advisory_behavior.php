@@ -59,7 +59,7 @@ advisory_nav($section, 'advisory_behavior.php');
   <button type="button" class="btn btn-light" onclick="window.print()"><?= icon('print') ?> I-print</button></form>
 <?php
 if (!$logs) {
-    empty_state('Wala pang tala', 'Dito itinatala ang mabubuting gawa, mga dapat bantayan, at mga insidente ng bawat learner.', '', 'file');
+    empty_state('file', 'Wala pang tala', 'Dito itinatala ang mabubuting gawa, mga dapat bantayan, at mga insidente ng bawat learner.');
 } else {
     echo '<div class="table-wrap"><table><tr><th>Petsa</th><th>Learner</th><th>Uri</th><th>Tala</th><th>Ginawang hakbang</th><th>Nagtala</th><th class="no-print"></th></tr>';
     foreach ($logs as $r) {

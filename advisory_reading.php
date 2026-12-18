@@ -57,7 +57,7 @@ foreach ($langs as $k => $label) { $lt['advisory_reading.php?section=' . $sid . 
 tabs($lt, 'advisory_reading.php?section=' . $sid . '&lang=' . $lang);
 if ($rowErrors) { echo '<div class="flash flash-err">Walang na-save. ' . h(reset($rowErrors)) . '</div>'; }
 if (!$learners) {
-    empty_state('Wala pang learner sa section na ito', 'Magdagdag muna ng learners.', '<a class="btn" href="advisory_students.php?section=' . $sid . '">Learners</a>', 'users');
+    empty_state('users', 'Wala pang learner sa section na ito', 'Magdagdag muna ng learners.', '<a class="btn" href="advisory_students.php?section=' . $sid . '">Learners</a>');
     page_footer();
     exit;
 }
@@ -75,7 +75,7 @@ foreach (['M' => 'MALE', 'F' => 'FEMALE'] as $sx => $glabel) {
     echo '<tr class="grp"><td colspan="8">' . $glabel . '</td></tr>';
     foreach ($list as $i => $l) {
         $id = (int)$l['id'];
-        echo '<tr' . (isset($rowErrors[$id]) ? ' style="background:#fef2f2"' : '') . '><td class="c">' . ($i + 1) . '</td><td><a href="learner_record.php?section=' . $sid . '&student=' . $id . '">' . h(person_name($l)) . '</a></td>';
+        echo '<tr' . (isset($rowErrors[$id]) ? ' data-tone="err"' : '') . '><td class="c">' . ($i + 1) . '</td><td><a href="learner_record.php?section=' . $sid . '&student=' . $id . '">' . h(person_name($l)) . '</a></td>';
         foreach ($periods as $p => $_) {
             $r = $rec[$id][$p] ?? [];
             $lv = $_POST['level'][$p][$id] ?? ($r['level'] ?? '');

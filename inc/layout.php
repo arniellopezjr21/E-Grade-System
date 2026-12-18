@@ -2,6 +2,8 @@
 /** Karaniwang header, menu at footer ng bawat page. */
 declare(strict_types=1);
 
+require_once __DIR__ . '/views/components.php';
+
 /** Maliit na outline icon (sariling guhit, 24x24). */
 function icon(string $name): string
 {
@@ -33,6 +35,15 @@ function icon(string $name): string
         'arrow' => '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
         'edit' => '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>',
         'check' => '<path d="M5 12l5 5 9-10"/>',
+        'search' => '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+        'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+        'moon' => '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+        'sliders' => '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+        'calendar' => '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+        'alert' => '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>',
+        'star' => '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+        'shield' => '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+        'clipboard' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/>',
     ];
     return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$name] ?? $paths['grid']) . '</svg>';
 }
@@ -59,7 +70,7 @@ function nav_items(?array $u): array
             $tools['users.php'] = ['Mga User', 'user'];
         }
         if (is_file(dirname(__DIR__) . '/recycle.php') && (is_admin($u) || is_school_head($u) || user_has_k12($u))) { $tools['recycle.php'] = ['Recycle Bin', 'trash']; }
-        if (is_admin($u)) { $tools['rules.php'] = ['Mga Patakaran', 'check']; $tools['backup.php'] = ['Backup', 'download']; $tools['migrate.php'] = ['Database', 'db']; }
+        if (is_admin($u)) { $tools['rules.php'] = ['Mga Patakaran', 'sliders']; $tools['backup.php'] = ['Backup', 'download']; $tools['migrate.php'] = ['Database', 'db']; }
     }
     return [$main, $tools];
 }
@@ -84,7 +95,9 @@ function page_header(string $title, array $opts = []): void
     echo '<!doctype html><html lang="fil"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . ' · ' . h(APP_NAME) . '</title>';
-    echo '<link rel="stylesheet" href="assets/style.css?v=7">';
+    // Tema: inilalagay bago mag-render para walang kisap. 'light' | 'dark'; kapag wala, sumusunod sa device.
+    echo '<script>try{var t=localStorage.getItem("egrade-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>';
+    echo '<link rel="stylesheet" href="assets/style.css?v=' . h(APP_VERSION) . '">';
     if (!empty($opts['print'])) {
         echo '<style>@page { size: ' . h($opts['print']) . '; margin: ' . h($opts['margin'] ?? '8mm') . '; }</style>';
     }
@@ -97,6 +110,7 @@ function page_header(string $title, array $opts = []): void
         echo '<div class="nav-more"><button type="button" aria-haspopup="true" aria-expanded="false">' . icon('more') . '<span>More</span></button><div class="more-menu"></div></div>';
         echo '</nav>';
         echo '<div class="nav-tools"><span class="who" title="' . h($u['full_name']) . '">' . h($u['full_name']) . '</span>';
+        echo '<button type="button" class="theme-toggle" title="Palitan ang tema (maliwanag / madilim)" aria-label="Palitan ang tema">' . str_replace('class="ic"', 'class="ic ic-moon"', icon('moon')) . str_replace('class="ic"', 'class="ic ic-sun"', icon('sun')) . '</button>';
         echo '<a href="password.php"' . ($self === 'password.php' ? ' class="on"' : '') . ' title="Palitan ang password">' . icon('key') . '<span>Password</span></a>';
         echo '<form method="post" action="logout.php" class="inline">' . csrf_field() . '<button title="Mag-logout">' . icon('logout') . '<span>Mag-logout</span></button></form></div>';
         echo '<button class="nav-toggle" type="button" aria-controls="drawer" aria-expanded="false" aria-label="Buksan ang menu">' . icon('menu') . '</button>';
@@ -112,6 +126,7 @@ function page_header(string $title, array $opts = []): void
             foreach ($tools as $href => $it) { echo $link($href, $it); }
         }
         echo '<h4>ACCOUNT</h4><a href="password.php">' . icon('key') . '<span>Palitan ang password</span></a>';
+        echo '<button type="button" class="theme-toggle">' . str_replace('class="ic"', 'class="ic ic-moon"', icon('moon')) . str_replace('class="ic"', 'class="ic ic-sun"', icon('sun')) . '<span>Palitan ang tema</span></button>';
         echo '<form method="post" action="logout.php">' . csrf_field() . '<button class="danger">' . icon('logout') . '<span>Mag-logout</span></button></form>';
         echo '</div></aside>';
     }
@@ -121,36 +136,13 @@ function page_header(string $title, array $opts = []): void
     }
 }
 
-/**
- * Banner sa itaas ng page. $stats: listahan ng [label, bilang, 'green'|'blue'|'pink'|'slate'].
- * $actions: HTML ng (mga) button sa kanan (nalinis na ng tumatawag).
- */
-function hero(string $pill, string $title, string $sub = '', string $actions = '', array $stats = [], bool $alt = false): void
-{
-    echo '<section class="hero' . ($alt ? ' alt' : '') . ' no-print"><div class="hero-top"><div><span class="pill">' . h($pill) . '</span><h1>' . h($title) . '</h1>'
-        . ($sub !== '' ? '<p>' . h($sub) . '</p>' : '') . '</div>' . ($actions !== '' ? '<div class="actions">' . $actions . '</div>' : '') . '</div>';
-    if ($stats) {
-        echo '<div class="stats">';
-        foreach ($stats as [$label, $n, $color]) { echo '<div class="stat ' . h($color) . '"><b>' . h((string)$n) . '</b><span>' . h($label) . '</span></div>'; }
-        echo '</div>';
-    }
-    echo '</section>';
-}
-
-/** Kahon kapag wala pang laman. $actions: HTML ng mga button (nalinis na ng tumatawag). */
-function empty_state(string $title, string $sub = '', string $actions = '', string $icon = 'inbox'): void
-{
-    echo '<div class="empty-state">' . icon($icon) . '<h2>' . h($title) . '</h2>' . ($sub !== '' ? '<p>' . h($sub) . '</p>' : '')
-        . ($actions !== '' ? '<div class="actions">' . $actions . '</div>' : '') . '</div>';
-}
-
 function page_footer(): void
 {
     echo '</main><footer class="foot no-print">' . h(APP_NAME) . ' · v' . h(APP_VERSION) . '</footer>';
     if (current_user() && is_file(dirname(__DIR__) . '/help.php')) {
         echo '<a class="help-fab no-print" href="help.php" title="Tulong" aria-label="Tulong">' . icon('help') . '</a>';
     }
-    echo '<script src="assets/app.js?v=5"></script></body></html>';
+    echo '<script src="assets/app.js?v=' . h(APP_VERSION) . '"></script></body></html>';
 }
 
 /** Mga tab (mga link sa magkakaugnay na page). $tabs: href => label. */

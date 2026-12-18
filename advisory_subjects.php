@@ -63,11 +63,11 @@ $nLearners = (int)q("SELECT COUNT(*) FROM enrolments WHERE section_id = ? AND st
 page_header('Subjects · ' . section_title($section));
 advisory_nav($section, 'advisory_subjects.php');
 if ($nLearners === 0) {
-    echo '<div class="card" style="background:#fffbeb;border-color:#ffd230"><strong>Wala pang learner sa section na ito.</strong> Hindi mabubuksan ang class record hangga\'t walang learner. '
+    echo '<div class="card" data-tone="warn"><strong>Wala pang learner sa section na ito.</strong> Hindi mabubuksan ang class record hangga\'t walang learner. '
         . '<a class="btn btn-yellow btn-sm" href="advisory_students.php?section=' . $sid . '">Magdagdag ng learners</a></div>';
 }
 if (!$classes) {
-    empty_state('Wala pang subject', 'Magdagdag ng subject sa ibaba. Bawat subject ay may sariling class record kada term.', '', 'book');
+    empty_state('book', 'Wala pang subject', 'Magdagdag ng subject sa ibaba. Bawat subject ay may sariling class record kada term.');
 } else {
     echo '<div class="table-wrap"><table><tr><th>Subject</th><th>Subject teacher</th><th>Bigat</th><th class="num">Learners</th><th class="num">Mga gawain</th><th>Katayuan</th><th></th></tr>';
     foreach ($classes as $c) {

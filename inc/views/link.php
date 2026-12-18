@@ -8,7 +8,7 @@ $grade = $class['grade_level'];
 foreach ($sections as $s) { if ((int)$s['id'] === $curSection) { $grade = $s['grade_level']; } }
 $areaOpts = learning_area_options($grade);
 ?>
-<?php if ($locked): ?><div class="card" style="background:#fffbeb;border-color:#ffd230"><?= icon('lock') ?> Naka-lock ang class record. I-unlock sa tab na "Ayos at Ulat" para makapagbago.</div><?php endif; ?>
+<?php if ($locked): ?><div class="card" data-tone="warn"><?= icon('lock') ?> Naka-lock ang class record. I-unlock sa tab na "Ayos at Ulat" para makapagbago.</div><?php endif; ?>
 <form method="post" class="card" novalidate>
   <h2>I-link sa section</h2>
   <p class="muted">Kapag naka-link, hinihila ang mga mag-aaral ng section papunta sa klaseng ito (hindi na ita-type muli), at ang mga marka rito ang lalabas sa SF9, SF10, SF5 at SF6. Hindi nabubura ang mga dati nang mag-aaral at iskor.</p>

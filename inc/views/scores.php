@@ -20,7 +20,7 @@ if (!$items || !$learners) {
 }
 ?>
 <?php if ($locked): ?>
-  <div class="card" style="background:#fffbeb;border-color:#ffd230"><?= icon('lock') ?> Naka-lock ang class record. Makikita ang mga iskor pero hindi mababago. I-unlock sa tab na "Ayos at Ulat".</div>
+  <div class="card" data-tone="warn"><?= icon('lock') ?> Naka-lock ang class record. Makikita ang mga iskor pero hindi mababago. I-unlock sa tab na "Ayos at Ulat".</div>
 <?php else: ?>
 <div class="card no-print">
   <div class="actions">
@@ -49,7 +49,7 @@ if (!$items || !$learners) {
         <?php endforeach; ?></tr>
     <?php endforeach; ?>
   </table></div>
-  <p style="margin-top:.8rem" class="actions"><?php if (!$locked): ?><button class="btn btn-gold">I-save ang mga iskor</button><?php endif; ?><span class="muted small">Blangko = wala pang iskor (hindi zero).</span> <span class="small" id="pastenote" style="color:#006045"></span></p>
+  <p style="margin-top:.8rem" class="actions"><?php if (!$locked): ?><button class="btn btn-gold">I-save ang mga iskor</button><?php endif; ?><span class="muted small">Blangko = wala pang iskor (hindi zero).</span> <span class="small" id="pastenote" data-tone="ok-text"></span></p>
 </form>
 <script>
 (function () {

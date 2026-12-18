@@ -65,8 +65,7 @@ hero('School Year ' . ($rows[0]['school_year'] ?? default_sy()), $title, $canMan
     $canCreate ? $newBtn('btn-hero') : '',
     [['Mga section', count($rows), 'slate'], ['Mga mag-aaral', $tot, 'green']], true);
 if (!$rows) {
-    empty_state('Wala pang section', $canCreate ? 'Gumawa muna ng section, saka idagdag ang mga learner at subject.' : 'Wala ka pang advisory section. Ang SuperAdmin o School Head ang nagtatalaga ng adviser.',
-        $canCreate ? $newBtn('') : '', 'users');
+    empty_state('users', 'Wala pang section', $canCreate ? 'Gumawa muna ng section, saka idagdag ang mga learner at subject.' : 'Wala ka pang advisory section. Ang SuperAdmin o School Head ang nagtatalaga ng adviser.', $canCreate ? $newBtn('') : '');
 } else {
     echo '<div class="grid">';
     foreach ($rows as $r) {
@@ -111,7 +110,7 @@ if ($canCreate || $rows) {
               <label class="check"><input type="radio" name="role" value="adviser"<?= $f['role'] === 'adviser' ? ' checked' : '' ?>> Adviser (ikaw ang adviser: <?= h($u['full_name']) ?>)</label>
               <label class="check"><input type="radio" name="role" value="subject"<?= $f['role'] === 'subject' ? ' checked' : '' ?>> Subject Teacher (ang School Head ang magtatalaga ng adviser)</label></div>
           <?php endif; ?>
-          <p class="muted small" id="sec-prof" style="margin:.8rem 0 0;padding:.6rem .8rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"></p>
+          <p class="muted small" id="sec-prof" class="subtle-box"></p>
         </div>
         <div class="modal-foot"><button type="button" class="btn btn-light" data-modal-close>Kanselahin</button><button class="btn"><?= icon('check') ?> I-save</button></div>
       </form>

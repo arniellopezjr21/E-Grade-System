@@ -25,7 +25,7 @@ $canOverride = $isK12 && !$locked;
           $man = in_array((int)$t, $g['overridden'], true);
           $auto = $g['auto'][$t] ?? null;
           $txt = $tg === null ? '—' : (int)$tg; ?>
-        <td class="ctr"<?= $man ? ' style="background:#fffbeb"' : '' ?>>
+        <td class="ctr"<?= $man ? ' data-tone="warn"' : '' ?>>
           <?php if ($canOverride): ?>
             <button type="button" class="linkbtn" data-ov="<?= $lid ?>" data-term="<?= (int)$t ?>" data-name="<?= h(person_name($l)) ?>" data-tl="<?= h($set['terms'][$t]) ?>"
                     data-auto="<?= $auto === null ? '' : (int)$auto ?>" data-man="<?= $man ? (int)$tg : '' ?>" title="Palitan nang manual"><?= $txt ?></button>

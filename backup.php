@@ -42,7 +42,7 @@ echo '<div class="card"><h2>Paano gamitin</h2><p class="muted">Ang backup ay isa
     . 'Para ibalik: sa Hostinger hPanel, buksan ang phpMyAdmin ng database, piliin ang Import, at piliin ang file. <strong>Papalitan nito ang kasalukuyang datos</strong>, kaya gawin lang kapag kailangan talaga.</p>'
     . '<form method="post" class="actions">' . csrf_field() . '<button class="btn btn-light" name="action" value="download_now">' . icon('download') . ' I-download nang direkta (hindi iniimbak)</button><a class="btn btn-light" href="recycle.php">' . icon('trash') . ' Recycle Bin</a></form></div>';
 if (!$rows) {
-    empty_state('Wala pang backup', 'Pindutin ang "Backup ngayon" sa itaas.', '', 'db');
+    empty_state('db', 'Wala pang backup', 'Pindutin ang "Backup ngayon" sa itaas.');
 } else {
     echo '<div class="table-wrap"><table><tr><th>Petsa</th><th>Uri</th><th class="num">Mga hanay</th><th class="num">Laki</th><th>Gumawa</th><th></th></tr>';
     foreach ($rows as $r) {

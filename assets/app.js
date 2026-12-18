@@ -65,3 +65,13 @@ document.querySelectorAll('.table-wrap > table').forEach(function (t) {
   t.classList.add('stack');
   if (labels[0] === '#') { t.classList.add('numfirst'); }
 });
+
+// Tema: maliwanag / madilim. Naka-save sa localStorage; kapag walang pinili, sumusunod sa setting ng device.
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.theme-toggle')) { return; }
+  var root = document.documentElement, cur = root.getAttribute('data-theme');
+  var dark = cur ? cur === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  var next = dark ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  try { localStorage.setItem('egrade-theme', next); } catch (err) {}
+});
