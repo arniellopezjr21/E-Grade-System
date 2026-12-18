@@ -44,7 +44,7 @@ page_header(section_title($section));
 advisory_nav($section, 'advisory_students.php');
 $c = count_mf($rows, fn($r) => !enrol_exited($r));
 echo '<div class="head-row"><p style="margin:0">Kasalukuyang naka-enrol: <strong>' . $c['M'] . '</strong> lalaki, <strong>' . $c['F'] . '</strong> babae, <strong>' . $c['T'] . '</strong> lahat.</p>'
-    . '<div class="actions"><a class="btn btn-gold" href="advisory_sheet.php?section=' . $sid . '">SF1 Sheet (mag-type sa form)</a><a class="btn" href="student.php?section=' . $sid . '">Magdagdag</a><a class="btn" href="advisory_import.php?section=' . $sid . '">Mag-paste / Mag-import</a></div></div>';
+    . '<div class="actions"><a class="btn btn-gold" href="advisory_sheet.php?section=' . $sid . '">SF1 Sheet (mag-type sa form)</a><a class="btn" href="student.php?section=' . $sid . '">Magdagdag</a><a class="btn" href="advisory_import.php?section=' . $sid . '">Mag-paste / Mag-import</a><a class="btn btn-green" href="advisory_sf1.php?section=' . $sid . '">' . icon('upload') . ' Import mula sa SF1 Excel</a></div></div>';
 if (!$syInfo['is_set']) {
     echo '<div class="flash flash-warn">Hindi pa nakatakda ang unang araw ng klase para sa SY ' . h($section['school_year']) . '. Ginagamit muna ang ' . h(fmt_date($syInfo['start'])) . '. Ipatakda ito sa SuperAdmin (Mga Paaralan).</div>';
 }

@@ -124,6 +124,10 @@ function section_role(array $section, array $u): ?string
     if ((int)$section['adviser_id'] === (int)$u['id']) {
         return 'adviser';
     }
+    // Ang teacher na gumawa ng section ang nag-aasikaso nito habang wala pang nakatalagang adviser
+    if (empty($section['adviser_id']) && !empty($section['created_by']) && (int)$section['created_by'] === (int)$u['id'] && (int)$u['school_id'] === (int)$section['school_id']) {
+        return 'adviser';
+    }
     return null;
 }
 
@@ -181,8 +185,8 @@ function sections_for_user(array $u, ?string $sy = null, ?int $schoolId = null):
         $sql .= ' AND se.school_id = ?';
         $p[] = (int)$u['school_id'];
     } else {
-        $sql .= ' AND se.adviser_id = ?';
-        $p[] = (int)$u['id'];
+        $sql .= ' AND (se.adviser_id = ? OR (se.adviser_id IS NULL AND se.created_by = ? AND se.school_id = ?))';
+        array_push($p, (int)$u['id'], (int)$u['id'], (int)$u['school_id']);
     }
     if ($sy) {
         $sql .= ' AND se.school_year = ?';
@@ -384,9 +388,9 @@ function advisory_nav(array $section, string $current): void
     $id = (int)$section['id'];
     echo '<div class="head-row"><div><h1>' . h(section_title($section)) . '</h1><p class="muted" style="margin:0">SY ' . h($section['school_year'])
         . ' · Adviser: ' . h($section['adviser_name'] ?? 'wala pa') . ' · ' . h($section['school_name']) . '</p></div>'
-        . '<div class="actions"><a class="btn btn-gold" href="school_forms.php?section=' . $id . '">School Forms</a><a class="btn btn-light" href="advisory.php">&larr; Mga section</a></div></div>';
+        . '<div class="actions"><a class="btn btn-gold" href="school_forms.php?section=' . $id . '">School Forms</a><a class="btn btn-light" href="advisory.php?list=1">&larr; Mga section</a></div></div>';
     $tabs = [
-        'advisory_students.php' => 'Mga Mag-aaral', 'advisory_attendance.php' => 'Attendance', 'advisory_health.php' => 'Health',
+        'advisory_students.php' => 'Learners', 'advisory_subjects.php' => 'Subjects', 'advisory_attendance.php' => 'Attendance', 'advisory_health.php' => 'Health',
         'advisory_books.php' => 'Mga Aklat', 'advisory_values.php' => 'Core Values', 'advisory_remedial.php' => 'Remedial',
     ];
     $links = [];

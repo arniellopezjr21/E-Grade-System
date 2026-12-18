@@ -14,7 +14,7 @@ if (is_post()) {
         'name' => post_str('name', 150), 'school_code' => post_str('school_code', 20),
         'level' => post_str('level') === 'college' ? 'college' : 'k12',
         'region' => post_str('region', 60), 'division' => post_str('division', 80), 'district' => post_str('district', 80),
-        'address' => post_str('address', 200), 'head_name' => post_str('head_name', 150), 'current_sy' => post_str('current_sy', 9),
+        'address' => post_str('address', 200), 'contact' => post_str('contact', 120), 'motto' => post_str('motto', 200), 'head_name' => post_str('head_name', 150), 'current_sy' => post_str('current_sy', 9),
         'ww' => post_str('ww'), 'pt' => post_str('pt'), 'ex' => post_str('ex'), 'passing' => post_str('passing'),
         'transmute' => isset($_POST['transmute']) ? 1 : 0,
         'start_date' => post_str('start_date'), 'end_date' => post_str('end_date'),
@@ -37,11 +37,11 @@ if (is_post()) {
         $settings = json_encode(['weights' => ['ww' => (float)$form['ww'], 'pt' => (float)$form['pt'], 'ex' => (float)$form['ex']],
             'transmute' => (bool)$form['transmute'], 'passing' => (int)$form['passing']]);
         $vals = [$form['name'], $form['school_code'], $form['level'], $form['region'], $form['division'], $form['district'],
-            $form['address'], $form['head_name'], $form['current_sy'], $settings];
+            $form['address'], $form['head_name'], $form['current_sy'], $settings, $form['contact'], $form['motto']];
         if ($editId) {
-            q('UPDATE schools SET name=?, school_code=?, level=?, region=?, division=?, district=?, address=?, head_name=?, current_sy=?, settings=? WHERE id=?', [...$vals, $editId]);
+            q('UPDATE schools SET name=?, school_code=?, level=?, region=?, division=?, district=?, address=?, head_name=?, current_sy=?, settings=?, contact=?, motto=? WHERE id=?', [...$vals, $editId]);
         } else {
-            q('INSERT INTO schools (name, school_code, level, region, division, district, address, head_name, current_sy, settings) VALUES (?,?,?,?,?,?,?,?,?,?)', $vals);
+            q('INSERT INTO schools (name, school_code, level, region, division, district, address, head_name, current_sy, settings, contact, motto) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', $vals);
             $editId = (int)db()->lastInsertId();
         }
         if ($start && $form['level'] === 'k12') {
@@ -65,7 +65,7 @@ if ($form === null && $editId) {
 $adding = isset($_GET['add']) || ($form !== null && !$editId);
 if ($adding && $form === null) {
     $d = grading_defaults('k12');
-    $form = ['name' => '', 'school_code' => '', 'level' => 'k12', 'region' => '', 'division' => '', 'district' => '', 'address' => '',
+    $form = ['name' => '', 'school_code' => '', 'level' => 'k12', 'region' => '', 'division' => '', 'district' => '', 'address' => '', 'contact' => '', 'motto' => '',
         'head_name' => '', 'current_sy' => default_sy(), 'ww' => 40, 'pt' => 40, 'ex' => 20, 'passing' => 75, 'transmute' => 1,
         'start_date' => '', 'end_date' => ''];
     // Kusang punan mula sa huling paaralang nailagay (karaniwang pareho ang region, division at district).
@@ -142,6 +142,10 @@ if ($form !== null) {
         ?>
         <label>School Head (pangalan sa mga form)<input type="text" name="head_name" list="dl-head" autocomplete="off" placeholder="Mag-type o pumili" value="<?= h($form['head_name']) ?>"></label>
         <?= name_datalist('dl-head', array_values($sug)) ?>
+      </div>
+      <div class="row" style="margin-top:.6rem">
+        <label>Contact (telepono o email ng paaralan)<input type="text" name="contact" maxlength="120" value="<?= h($form['contact'] ?? '') ?>"></label>
+        <label style="flex:2 1 260px">Motto<input type="text" name="motto" maxlength="200" value="<?= h($form['motto'] ?? '') ?>"></label>
       </div>
       <h2 style="margin-top:1rem">School year</h2>
       <div class="row">

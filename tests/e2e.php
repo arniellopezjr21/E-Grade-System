@@ -504,5 +504,57 @@ check('na-unlock', (int)$pdo->query("SELECT locked FROM classes WHERE id = $cr")
 $A1->post('class.php', ['id' => $cr, 'action' => 'save_settings', 'weights_mode' => 'default', 'subject_teacher' => '']);
 check('balik sa default na bigat ng paaralan', $pdo->query("SELECT weights FROM classes WHERE id = $cr")->fetchColumn() === null);
 
+/* ---- Section: modal, tab na Subjects, import mula sa SF1 Excel ---- */
+echo "Section workflow (modal, Subjects, SF1 Excel)\n";
+$T3 = $c['teacher3'];
+$T3->post('advisory.php?list=1', ['action' => 'save_section', 'id' => 0, 'school_id' => $ids['C'], 'name' => 'Del Pilar', 'grade_level' => '8', 'school_year' => '2026-2027', 'role' => 'subject']);
+$t3 = $pdo->query("SELECT id, school_id FROM users WHERE username = 'teacher3'")->fetch(PDO::FETCH_ASSOC);
+$sec = $pdo->query("SELECT * FROM sections WHERE name = 'Del Pilar'")->fetch(PDO::FETCH_ASSOC);
+check('teacher: nakagawa ng section sa SARILING paaralan (hindi sa ipinasang school_id)', $sec && (int)$sec['school_id'] === (int)$t3['school_id'] && $sec['adviser_id'] === null && (int)$sec['created_by'] === (int)$t3['id'], json_encode($sec));
+$ns = (int)($sec['id'] ?? 0);
+$body = $T3->get("advisory_subjects.php?section=$ns");
+check('gumawa ng section: may access sa tab na Subjects; may babala na walang learner', $T3->status === 200 && has_php_error($body) === null && strpos($body, 'Wala pang learner sa section na ito') !== false);
+$A1->get("advisory_subjects.php?section=$ns");
+check('ibang teacher: bawal sa section na hindi kanya', $A1->status === 403);
+$A1->post('advisory.php?list=1', ['action' => 'save_section', 'id' => $ns, 'school_id' => $ids['A'], 'name' => 'Nakaw', 'grade_level' => '8', 'school_year' => '2026-2027']);
+check('ibang teacher: hindi ma-edit ang section na hindi kanya', $A1->status === 403 && $pdo->query("SELECT name FROM sections WHERE id = $ns")->fetchColumn() === 'Del Pilar');
+// SF1 Excel: header sa hanay 6, pinagsamang pangalan, sub-header sa susunod na hanay, petsa bilang serial number
+require_once $root . '/inc/vendor/SimpleXLSXGen.php';
+$xl = [['School Form 1 (SF 1) School Register'], [], ['School ID', '000000', '', 'School Name', 'Sample'], [], [],
+    ['LRN', 'NAME (Last Name, First Name, Middle Name)', 'Sex (M/F)', 'BIRTH DATE (mm/dd/yyyy)', 'AGE', 'MOTHER TONGUE', 'ADDRESS', '', 'PARENTS', '', 'REMARKS'],
+    ['', '', '', '', '', '', 'Barangay', 'Municipality/ City', "Father's Name (Last Name, First Name, Middle Name)", "Mother's Maiden Name", ''],
+    ['900000000001', 'SAMPLEONE, ALPHA, BETA', 'M', '01/15/2013', 13, 'Pangasinan', 'Poblacion', 'Anda', 'SAMPLEONE, PEDRO', 'GAMMA, MARIA', ''],
+    ['900000000002', 'SAMPLETWO, DELTA, -', 'F', 41300, 12, 'Ilocano', 'Awag', 'Anda', '', '', ''],
+    ['12345', 'KULANG, LRN, X', 'M', '', '', '', '', '', '', '', ''],
+    ['', '<=== TOTAL MALE', '', '', '', '', '', '', '', '', '']];
+$xf = sys_get_temp_dir() . '/sf1_test.xlsx';
+Shuchkin\SimpleXLSXGen::fromArray($xl)->saveAs($xf);
+$body = text_of($T3->upload('advisory_sf1.php', ['section' => $ns, 'action' => 'upload'], 'file', $xf, 'SF1 Grade 8.xlsx'));
+check('SF1 Excel: nakita ang header sa hanay 6-7 at may preview', strpos($body, 'Nakita ang header sa hanay 7') !== false && strpos($body, '2 ang ilalagay') !== false && strpos($body, '1 ang lalaktawan') !== false, substr($body, 200, 700));
+check('SF1 Excel: preview muna, wala pang nailalagay', (int)$pdo->query("SELECT COUNT(*) FROM enrolments WHERE section_id = $ns")->fetchColumn() === 0);
+$T3->post('advisory_sf1.php', ['section' => $ns, 'action' => 'confirm']);
+$imp = $pdo->query("SELECT st.lrn, st.last_name, st.first_name, st.middle_name, st.sex, st.birthdate, st.addr_barangay, st.father_name FROM enrolments e JOIN students st ON st.id = e.student_id WHERE e.section_id = $ns ORDER BY st.lrn")->fetchAll(PDO::FETCH_ASSOC);
+check('SF1 Excel: 2 learner ang nailagay na may tamang pangalan, kasarian, petsa at magulang', count($imp) === 2 && $imp[0]['last_name'] === 'SAMPLEONE' && $imp[0]['first_name'] === 'ALPHA' && $imp[0]['middle_name'] === 'BETA'
+    && $imp[0]['birthdate'] === '2013-01-15' && $imp[0]['addr_barangay'] === 'Poblacion' && $imp[0]['father_name'] === 'SAMPLEONE, PEDRO' && $imp[1]['sex'] === 'F' && $imp[1]['middle_name'] === '' && $imp[1]['birthdate'] === '2013-01-26', json_encode($imp));
+// Subjects
+$T3->post('advisory_subjects.php', ['section' => $ns, 'action' => 'add_subject', 'learning_area' => 'Mathematics', 'subject_teacher' => 'G. Sample Math']);
+$T3->post('advisory_subjects.php', ['section' => $ns, 'action' => 'add_subject', 'learning_area' => 'Filipino', 'use_adviser' => '1']);
+$T3->post('advisory_subjects.php', ['section' => $ns, 'action' => 'add_subject', 'learning_area' => 'Mathematics']);
+$T3->post('advisory_subjects.php', ['section' => $ns, 'action' => 'add_subject', 'learning_area' => 'Hindi Totoong Subject']);
+$subs = $pdo->query("SELECT id, learning_area, weights, subject_teacher, teacher_id, (SELECT COUNT(*) FROM learners l WHERE l.class_id = c.id) n FROM classes c WHERE section_id = $ns ORDER BY learning_area")->fetchAll(PDO::FETCH_ASSOC);
+check('Subjects: 2 lang (walang doble, walang wala sa listahan), may learners at preset na bigat', count($subs) === 2 && $subs[0]['learning_area'] === 'Filipino' && json_decode($subs[0]['weights'], true) == ['ww' => 30, 'pt' => 50, 'ex' => 20]
+    && json_decode($subs[1]['weights'], true) == ['ww' => 40, 'pt' => 40, 'ex' => 20] && $subs[1]['subject_teacher'] === 'G. Sample Math' && (int)$subs[1]['n'] === 2 && (int)$subs[1]['teacher_id'] === (int)$t3['id'], json_encode($subs));
+$body = $T3->get("advisory_subjects.php?section=$ns");
+check('Subjects: may link sa Class Record', has_php_error($body) === null && strpos($body, 'class.php?id=' . $subs[1]['id']) !== false && strpos($body, 'WW 30% · PT 50% · QA 20%') !== false);
+$body = $T3->get('class.php?id=' . $subs[1]['id'] . '&view=settings');
+check('class record ng bagong subject: bukas sa gumawa', $T3->status === 200 && has_php_error($body) === null);
+$A1->post('advisory_subjects.php', ['section' => $ns, 'action' => 'add_subject', 'learning_area' => 'Science']);
+check('ibang teacher: hindi makapagdagdag ng subject', $A1->status === 403 && (int)$pdo->query("SELECT COUNT(*) FROM classes WHERE section_id = $ns")->fetchColumn() === 2);
+$c['admin']->post('schools.php', []);   // walang epekto; tinitiyak lang na buhay ang page
+$body = $c['admin']->get('schools.php?edit=' . $ids['A']);
+check('profile ng paaralan: may Contact at Motto', strpos($body, 'name="contact"') !== false && strpos($body, 'name="motto"') !== false && has_php_error($body) === null);
+$body = $c['head_a']->get('advisory.php');
+check('listahan ng section: may modal na Bagong Section', strpos($body, 'id="secmodal"') !== false && has_php_error($body) === null);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

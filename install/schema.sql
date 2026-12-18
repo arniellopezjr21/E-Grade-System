@@ -338,3 +338,5 @@ CREATE TABLE IF NOT EXISTS grade_overrides (
   CONSTRAINT fk_ov_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
   CONSTRAINT fk_ov_learner FOREIGN KEY (learner_id) REFERENCES learners (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- 004: sino ang gumawa ng section (para sa teacher na gumawa ng section bilang subject teacher habang wala pang adviser)
+ALTER TABLE sections ADD COLUMN created_by INT UNSIGNED NULL;

@@ -17,7 +17,7 @@ $school = q('SELECT * FROM schools WHERE id = ?', [$class['school_id']])->fetch(
 $teacher = $class['subject_teacher'] !== '' ? $class['subject_teacher'] : $class['teacher_name'];
 $n = fn($v, int $d = 2) => $v === null ? '' : number_format((float)$v, $d);
 $trim = fn($v) => strpos((string)$v, '.') === false ? (string)$v : rtrim(rtrim((string)$v, '0'), '.');
-$pairs = ['School' => $school['name'], 'School ID' => $school['school_id'] ?? '', 'School Year' => $class['school_year'],
+$pairs = ['School' => $school['name'], 'School ID' => $school['school_code'] ?? '', 'School Year' => $class['school_year'],
     'Grade & Section' => trim(grade_label((string)$class['grade_level']) . ' ' . $class['section_label']), 'Subject' => $class['subject'], 'Teacher' => $teacher];
 if (!empty($school['region'])) { $pairs = ['Region' => $school['region'], 'Division' => $school['division'] ?? ''] + $pairs; }
 $groups = ['MALE' => array_values(array_filter($rec['learners'], fn($l) => $l['sex'] !== 'F')), 'FEMALE' => array_values(array_filter($rec['learners'], fn($l) => $l['sex'] === 'F'))];

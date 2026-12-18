@@ -262,11 +262,18 @@ echo '<div class="head-row"><div><h1>' . h($class['subject']) . '</h1><p class="
     . ($class['semester'] ? ' · Sem ' . (int)$class['semester'] : '') . ' · ' . h($class['subject_teacher'] !== '' ? $class['subject_teacher'] : $class['teacher_name']) . ' · ' . h($class['school_name'])
     . '<br><span class="tag tag-gold">' . h(weights_label($set)) . '</span> '
     . ($locked ? '<span class="tag tag-err">' . icon('lock') . ' Naka-lock</span>' : '<span class="tag tag-ok">Bukas sa pag-edit</span>') . '</p></div>'
-    . '<a class="btn btn-light" href="' . ($class['section_id'] ? 'section.php?id=' . (int)$class['section_id'] . '&tab=subjects' : 'classes.php') . '">&larr; ' . ($class['section_id'] && is_file(__DIR__ . '/section.php') ? 'Section' : 'Mga Klase') . '</a></div>';
+    . '<a class="btn btn-light" href="' . ($class['section_id'] && section_role(load_section((int)$class['section_id']), $u) ? 'advisory_subjects.php?section=' . (int)$class['section_id'] : 'classes.php') . '">&larr; ' . ($class['section_id'] && section_role(load_section((int)$class['section_id']), $u) ? 'Subjects ng section' : 'Mga Klase') . '</a></div>';
 $tabLinks = [];
 foreach ($views as $k => $label) {
     $tabLinks['class.php?id=' . $cid . '&view=' . $k] = $label;
 }
 tabs($tabLinks, 'class.php?id=' . $cid . '&view=' . $view);
+if (in_array($view, ['items', 'scores', 'grades'], true) && !q('SELECT 1 FROM learners WHERE class_id = ? LIMIT 1', [$cid])->fetch()) {
+    // Hindi mabubuksan ang class record hangga't walang learner
+    empty_state('Wala pang learner sa class record na ito', $class['section_id'] ? 'Magdagdag muna ng learners sa section. Kusang mapupunta sila rito.' : 'Magdagdag muna ng mga mag-aaral sa tab na "Mga Mag-aaral".',
+        $class['section_id'] ? '<a class="btn" href="advisory_students.php?section=' . (int)$class['section_id'] . '">Learners ng section</a>' : '<a class="btn" href="class.php?id=' . $cid . '&view=learners">Mga Mag-aaral</a>', 'users');
+    page_footer();
+    exit;
+}
 require __DIR__ . '/inc/views/' . $view . '.php';
 page_footer();
