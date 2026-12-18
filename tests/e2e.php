@@ -649,5 +649,36 @@ check('backup: SQL na may datos ng mga table, walang sarili nitong table', strpo
 $body = $c['admin']->get('backup.php');
 check('page ng Backup', $c['admin']->status === 200 && has_php_error($body) === null && strpos($body, 'Backup ngayon') !== false);
 
+/* ---- Mga tala ng learner: pagbasa, pag-uugali, buod ---- */
+echo "Mga tala ng learner (Reading, Behavior, Record)\n";
+$g7 = $ids['g7']; $st1 = $ids['M']['1']; $st2 = $ids['F']['1']; $other = $ids['M11']['1'];
+$body = $A1->get("advisory_reading.php?section=$g7");
+check('Reading: bukas sa adviser', $A1->status === 200 && has_php_error($body) === null && strpos($body, 'READING PROFILE (Phil-IRI)') !== false);
+$A1->post('advisory_reading.php', ['section' => $g7, 'lang' => 'english', 'level' => ['pre' => [$st1 => 'Frustration', $other => 'Independent'], 'post' => [$st1 => 'Independent']],
+    'word' => ['pre' => [$st1 => '82.5'], 'post' => [$st1 => '98']], 'comp' => ['pre' => [$st1 => '60'], 'post' => [$st1 => '90']]]);
+$rr = $pdo->query("SELECT period, level, word_pct FROM reading_records WHERE section_id = $g7 ORDER BY period")->fetchAll(PDO::FETCH_ASSOC);
+check('Reading: na-save ang pre at post; hindi kasama ang learner ng ibang section', count($rr) === 2 && $rr[0]['level'] === 'Independent' && $rr[1]['level'] === 'Frustration' && (float)$rr[1]['word_pct'] === 82.5, json_encode($rr));
+$A1->post('advisory_reading.php', ['section' => $g7, 'lang' => 'english', 'level' => ['pre' => [$st2 => 'Independent']], 'word' => ['pre' => [$st2 => '150']], 'comp' => ['pre' => [$st2 => '']]]);
+check('Reading: tinatanggihan ang lampas 100%', $cnt("SELECT COUNT(*) FROM reading_records WHERE student_id = $st2") === 0);
+$A1->post('advisory_behavior.php', ['section' => $g7, 'student_id' => $st1, 'log_date' => date('Y-m-d'), 'category' => 'positive', 'note' => 'Tumulong sa kaklase (sample).', 'action_taken' => 'Pinuri sa klase']);
+$A1->post('advisory_behavior.php', ['section' => $g7, 'student_id' => $other, 'log_date' => date('Y-m-d'), 'category' => 'note', 'note' => 'Hindi dapat ma-save']);
+$A1->post('advisory_behavior.php', ['section' => $g7, 'student_id' => $st1, 'log_date' => '2099-01-01', 'category' => 'note', 'note' => 'Petsa sa hinaharap']);
+check('Behavior: isang tala lang ang na-save (tama ang learner at petsa)', $cnt("SELECT COUNT(*) FROM behavior_logs WHERE section_id = $g7") === 1);
+$logId = $cnt("SELECT id FROM behavior_logs WHERE section_id = $g7");
+$body = $A1->get("advisory_behavior.php?section=$g7");
+check('Behavior: nakalista ang tala', has_php_error($body) === null && strpos($body, 'Tumulong sa kaklase (sample).') !== false);
+$c['teacher3']->post('advisory_behavior.php', ['section' => $g7, 'action' => 'delete', 'log_id' => $logId]);
+check('Behavior: bawal sa ibang teacher', $c['teacher3']->status === 403 && $cnt("SELECT COUNT(*) FROM behavior_logs WHERE id = $logId") === 1);
+$body = $A1->get("learner_record.php?section=$g7&student=$st1");
+$tx = text_of($body);
+check('Buod ng learner: marka, attendance, kalusugan, pagbasa, values at behavior', $A1->status === 200 && has_php_error($body) === null && strpos($tx, "LEARNER'S RECORD") !== false && strpos($tx, 'GENERAL AVERAGE') !== false
+    && strpos($tx, 'ATTENDANCE') !== false && strpos($tx, 'HEALTH AND NUTRITION') !== false && strpos($tx, 'Frustration') !== false && strpos($tx, 'Tumulong sa kaklase (sample).') !== false && strpos($tx, 'OBSERVED VALUES') !== false, substr($tx, 0, 300));
+$A1->get("learner_record.php?section=$g7&student=$other");
+check('Buod ng learner: hindi makita ang learner ng ibang section', $A1->status === 404);
+$c['teacher3']->get("learner_record.php?section=$g7&student=$st1");
+check('Buod ng learner: bawal sa ibang teacher', $c['teacher3']->status === 403);
+$A1->post('advisory_behavior.php', ['section' => $g7, 'action' => 'delete', 'log_id' => $logId]);
+check('Behavior: nabura ng adviser', $cnt("SELECT COUNT(*) FROM behavior_logs WHERE id = $logId") === 0);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

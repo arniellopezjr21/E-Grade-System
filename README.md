@@ -51,6 +51,42 @@ Kapag nakakabit ang folder ng app sa GitHub repo (hPanel → Advanced → Git, n
 - Wala sa GitHub ang `config.php`. Para hindi ito mawala kapag pinalitan ng deploy ang folder, maglagay ng kopya nito na pinangalanang **`egrade-config.php`** sa labas ng `public_html` (hal. sa home folder ng hosting account). Hahanapin ito ng system kapag walang `config.php` sa folder ng app.
 - Kapag may bagong migration, buksan pa rin ang `migrate.php` bilang SuperAdmin pagkatapos ng deploy.
 
+## Daloy ng trabaho ng teacher (v1.8 pataas)
+
+Paaralan → Section → Learners + Subjects → Class Record kada subject kada term.
+
+1. **Section.** Sa "Aking Advisory", pindutin ang **Bagong Section** (modal). Ang teacher ay pumipili kung *Adviser* o *Subject Teacher* siya; ang School Head/SuperAdmin ay pumipili ng adviser. Ang School Head, Region at Division ay galing sa profile ng paaralan.
+2. **Learners.** Tab na *Learners*: isa-isa, SF1 Sheet, paste/CSV, o **Import mula sa SF1 Excel** (`advisory_sf1.php`: kusang hinahanap ang hanay ng header, may preview, saka inilalagay).
+3. **Subjects.** Tab na *Subjects* (`advisory_subjects.php`): bawat subject ay may sariling class record, pangalan ng subject teacher (o "Gamitin ang Adviser") at bigat. Ang bagong subject ay kusang nilalagyan ng preset ng DepEd; **hindi ginagalaw ang bigat ng mga dati nang klase**.
+4. **Class Record** (`class.php`): mga gawain (WW, PT, QA na may HPS), grid ng iskor (type, **paste mula sa Excel**, o **upload** gamit ang template), tab na *Ayos at Ulat* (bigat, mga pumipirma, **Lock/Unlock**), **manual na marka** na may markang "manual" at "Ibalik sa auto-calculation".
+5. **Mga ulat** (`class_report.php`, A4 landscape): Grading Sheet kada term at Summary of Grades per Term with Ranking (numero o letra, Male/Female).
+6. **Consolidator** (`consolidator.php`, School Head at SuperAdmin): MPS, mean, median, SD, pumasa at antas kada subject at section; General Average at status kada section at learner.
+7. **Mga tala ng learner**: Attendance, Health, Core Values, **Reading (Phil-IRI)**, **Behavior**, at buod na `learner_record.php`.
+
+### Computation (iisang lugar: `inc/grading.php`)
+
+PS = kabuuang iskor ÷ kabuuang HPS × 100 · WS = PS × bigat · Initial Grade = kabuuan ng WS · Transmuted Grade = talahanayan ng DepEd (`transmute()`). MAPEH = average ng mga bahagi (`average_grade()`). Ranggo: `rank_grades()` (magkapareho ang ranggo ng magkatabla). Ang bigat ng subject (`classes.weights`) ang ginagamit kung mayroon; kung wala, ang default ng paaralan. Ang manual na marka ay nasa `grade_overrides` at ginagamit din ng School Forms.
+
+Paalala sa patakaran: ang **mga School Form** ay gumagamit pa rin ng mga descriptor ng DO 015 s.2026; ang **Consolidator** at ang letra sa Summary of Grades ay gumagamit ng antas ng DO 8 s.2015 (Outstanding, Very Satisfactory, Satisfactory, Fairly Satisfactory, Did Not Meet Expectations).
+
+### Kaligtasan ng datos
+
+- **Recycle Bin** (`recycle.php`): ang binurang class record, learner ng klase, learner ng section, at section ay kinokopya muna sa `recycle_bin` bago burahin. Sa pagbabalik, walang napapatungan. SuperAdmin: lahat; School Head: paaralan niya; teacher: ang siya ang nagbura.
+- **Export/Import ng section** (`section_data.php`): JSON. Ang import ay pagsasanib na nagdaragdag lang ng wala pa; hindi nito binubura o pinapalitan ang iskor na nasa system na.
+- **Backup** (`backup.php`, SuperAdmin): "Backup ngayon", pag-download ng `.sql.gz`, at kusang isang backup kada araw (sa unang bukas ng Dashboard ng SuperAdmin o School Head; 7 araw-araw at 10 manual ang itinatago). Pag-restore: i-import ang file sa phpMyAdmin.
+- Kapag may migration na hindi pa napapatakbo pagkatapos ng deploy, dinadala ang SuperAdmin sa "I-upgrade ang Database" at pinaghihintay ang ibang user (walang error na lalabas).
+
+### Mga migration
+
+| File | Laman |
+|---|---|
+| `003_class_record.sql` | `classes.weights`, `locked`, `signatories`, `subject_teacher`; `schools.contact`, `motto`; table na `grade_overrides` |
+| `004_section_workflow.sql` | `sections.created_by` |
+| `005_data_safety.sql` | mga table na `recycle_bin` at `backups` |
+| `006_learner_records.sql` | mga table na `behavior_logs` at `reading_records` |
+
+Walang binubura ang alinman sa mga ito.
+
 ## Paano gamitin ang School Forms
 
 1. **SuperAdmin o School Head:** gumawa ng section sa **Mga Section** at pumili ng adviser.

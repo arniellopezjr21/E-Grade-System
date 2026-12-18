@@ -53,7 +53,7 @@ foreach ($rows as $i => $r) {
     echo '<td><span class="tag ' . $tag . '">' . h($codes[$r['status']][0]) . '</span><div class="muted small">' . h(enrol_remark($r)) . '</div></td>';
     echo '<td class="actions"><a class="btn btn-light btn-sm" href="student.php?section=' . $sid . '&id=' . (int)$r['id'] . '">I-edit</a>'
         . '<a class="btn btn-light btn-sm" href="advisory_students.php?section=' . $sid . '&status=' . (int)$r['enrol_id'] . '#status">Status</a>'
-        . '<a class="btn btn-light btn-sm" href="sf10.php?section=' . $sid . '&student=' . (int)$r['id'] . '">SF10</a></td></tr>';
+        . '<a class="btn btn-light btn-sm" href="learner_record.php?section=' . $sid . '&student=' . (int)$r['id'] . '">Record</a><a class="btn btn-light btn-sm" href="sf10.php?section=' . $sid . '&student=' . (int)$r['id'] . '">SF10</a></td></tr>';
     if ($statusFor === (int)$r['enrol_id']) {
         $cur = ['status' => $_POST['status'] ?? $r['status'], 'effective_date' => $_POST['effective_date'] ?? ($r['effective_date'] ?? ''), 'remarks' => $_POST['remarks'] ?? $r['enrol_remarks']];
         echo '<tr id="status"><td colspan="7"><form method="post" novalidate>' . csrf_field() . '<input type="hidden" name="section" value="' . $sid . '"><input type="hidden" name="enrol_id" value="' . (int)$r['enrol_id'] . '">';

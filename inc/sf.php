@@ -391,7 +391,7 @@ function advisory_nav(array $section, string $current): void
         . '<div class="actions"><a class="btn btn-gold" href="school_forms.php?section=' . $id . '">School Forms</a><a class="btn btn-light" href="advisory.php?list=1">&larr; Mga section</a></div></div>';
     $tabs = [
         'advisory_students.php' => 'Learners', 'advisory_subjects.php' => 'Subjects', 'advisory_attendance.php' => 'Attendance', 'advisory_health.php' => 'Health',
-        'advisory_books.php' => 'Mga Aklat', 'advisory_values.php' => 'Core Values', 'advisory_remedial.php' => 'Remedial',
+        'advisory_books.php' => 'Mga Aklat', 'advisory_values.php' => 'Core Values', 'advisory_reading.php' => 'Reading', 'advisory_behavior.php' => 'Behavior', 'advisory_remedial.php' => 'Remedial',
     ];
     $links = [];
     foreach ($tabs as $page => $label) {

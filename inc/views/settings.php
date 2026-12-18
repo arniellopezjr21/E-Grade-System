@@ -42,7 +42,7 @@ $fmt = fn($n) => is_numeric($n) ? rtrim(rtrim(number_format((float)$n, 2, '.', '
   <p class="small" style="margin:.8rem 0 .3rem"><strong>Mga preset ng DepEd</strong> (pindutin para mailagay sa itaas):</p>
   <p class="actions">
     <?php foreach (weight_presets() as $k => [$label, $a, $b, $c]): ?>
-      <button type="button" class="btn btn-sm <?= $k === $sug ? 'btn-green' : 'btn-light' ?>" data-preset="<?= "$a,$b,$c" ?>"<?= $dis ?>><?= h($label) ?> · <?= "$a/$b/$c" ?><?= $k === $sug ? ' (mungkahi)' : '' ?></button>
+      <button type="button" class="btn btn-sm <?= $k === $sug ? 'btn-green' : 'btn-light' ?>" style="white-space:normal;height:auto;text-align:left" data-preset="<?= "$a,$b,$c" ?>"<?= $dis ?>><?= h($label) ?> · <?= "$a/$b/$c" ?><?= $k === $sug ? ' (mungkahi)' : '' ?></button>
     <?php endforeach; ?>
   </p>
   <?php endif; ?>
