@@ -57,9 +57,9 @@ p { margin: 0 0 .7rem; }
 .mainnav a.on, .nav-tools a.on { background: #1c398e; }
 .nav-search { position: relative; flex: 0 1 200px; min-width: 120px; margin-left: auto; }
 .nav-search .ic { position: absolute; left: 10px; top: 50%; margin-top: -8px; color: #dbe4ff; pointer-events: none; }
-.nav-search input { width: 100%; margin: 0; min-height: 36px; height: 36px; padding: 0 .6rem 0 2rem; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.14); color: #fff; font-size: 14px; }
-.nav-search input::placeholder { color: #dbe4ff; }
-.nav-search input:focus { background: #fff; color: #1d293d; border-color: #fff; }
+.topbar .nav-search input { width: 100%; margin: 0; min-height: 36px; height: 36px; padding: 0 .6rem 0 2rem; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.14); color: #fff; font-size: 14px; }
+.topbar .nav-search input::placeholder { color: #dbe4ff; }
+.topbar .nav-search input:focus { background: #fff; color: #1d293d; border-color: #fff; }
 .nav-search + .nav-tools { margin-left: 0; }
 .nav-search-link { display: none; margin-left: auto; width: 44px; height: 44px; border-radius: 8px; color: #fff; align-items: center; justify-content: center; }
 .nav-search-link .ic { width: 22px; height: 22px; }
@@ -171,7 +171,7 @@ main.wide { max-width: 1500px; }
 
 /* Form */
 label { display: block; font-size: .85rem; font-weight: 600; color: var(--head); }
-input[type=text], input[type=password], input[type=number], input[type=date], input[type=month], input[type=time], input[type=file], input[type=email], select, textarea {
+input[type=text], input[type=password], input[type=number], input[type=date], input[type=month], input[type=time], input[type=file], input[type=email], input[type=search], select, textarea {
   display: block; width: 100%; margin-top: .25rem; padding: .5rem .65rem; font: inherit; font-weight: 400; color: var(--ink);
   border: 1px solid var(--bd); border-radius: var(--r-in); background: var(--card); min-height: 40px;
 }
@@ -353,6 +353,24 @@ dialog.modal::backdrop { background: rgba(15,23,43,.55); }
   .grid .card > .card-foot { margin: auto -16px -16px; padding: 10px 16px; }
   .hero { padding: 20px; border-radius: 18px; }
   .grid { gap: 16px; grid-template-columns: 1fr; }
+}
+/* Sa hinahawakang screen: hindi bababa sa 44px ang mga pinipindot */
+@media (max-width: 1023px), (pointer: coarse) {
+  .att button.cellbtn { min-width: 44px; height: 44px; font-size: 1rem; }
+  .att th.day button { min-width: 40px; min-height: 44px; }
+  .nav-toggle { width: 44px; height: 44px; }
+  .drawer-head button { width: 44px; height: 44px; }
+  .drawer-body a, .drawer-body button { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .btn, .btn-sm { height: auto; min-height: 44px; padding-top: .3rem; padding-bottom: .3rem; }
+  .tabs a { min-height: 44px; display: inline-flex; align-items: center; }
+  input[type=text], input[type=password], input[type=number], input[type=date], input[type=month], input[type=time], input[type=search], input[type=email], input[type=file], select { min-height: 44px; }
+  .gridtable input { min-height: 44px; width: 4.6rem; font-size: 16px; }
+  .crumbs a, .crumbs span { min-height: 32px; display: inline-flex; align-items: center; }
+  .help-fab { width: 48px; height: 48px; right: 12px; bottom: 12px; }
+  .help-fab .ic { width: 22px; height: 22px; }
+  .linkbtn { min-height: 40px; min-width: 44px; }
 }
 @media (max-width: 1023px) {
   .mainnav, .nav-tools, .nav-search { display: none; }

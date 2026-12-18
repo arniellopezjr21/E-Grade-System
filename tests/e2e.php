@@ -840,5 +840,24 @@ check('Kumpirmasyon sa pagbura: may pangalan at laki', preg_match('/data-confirm
 $body = $A1->get("class.php?id=$myClass&view=grades");
 check('Mga Marka: may kulay ang mababa at mataas na marka', has_php_error($body) === null && (strpos($body, 'grade-low') !== false || strpos($body, 'grade-high') !== false));
 
+// Mobile at PWA: manifest, service worker na static lang ang ini-cache, at naka-grupong drawer
+$mf = json_decode((string)$anon->get('manifest.json'), true);
+check('PWA: manifest.json na may theme color at mga icon', $anon->status === 200 && is_array($mf) && $mf['theme_color'] === '#1447e6' && $mf['display'] === 'standalone' && count($mf['icons']) >= 2);
+foreach ($mf['icons'] ?? [] as $ic) { $anon->get($ic['src']); check('PWA: may file ang icon ' . $ic['src'], $anon->status === 200 && strpos($anon->type, 'image/png') === 0); }
+$sw = (string)$anon->get('sw.js');
+check('PWA: service worker ay para sa static na file lang', $anon->status === 200 && strpos($sw, "addEventListener('fetch'") !== false && strpos($sw, 'STATIC.test(url.pathname)') !== false
+    && preg_match('/cache\.(add|addAll)\(/', $sw) === 0 && preg_match('/assets\\\\\/\[\^\?\]\+\\\\\.\(css\|js\|png\|svg\|ico\|woff2\?\)\|manifest\\\\\.json\)\$/', $sw) === 1);
+// Ang pattern ng service worker ay hindi dapat tumama sa anumang page
+preg_match('#var STATIC = /(.+)/;#', $sw, $pm);
+$swRe = '#' . str_replace('#', '\#', $pm[1] ?? 'x^') . '#';
+$hitsPage = false;
+foreach (['/index.php', '/class.php', '/sf9.php', '/learner_record.php', '/search.php', '/', '/backup.php', '/assets/../index.php'] as $pth) { if (preg_match($swRe, $pth)) { $hitsPage = true; } }
+check('PWA: walang page (.php) na tinatamaan ng cache pattern; tinatamaan ang CSS/JS', !$hitsPage && preg_match($swRe, '/assets/style.css') === 1 && preg_match($swRe, '/egrade/assets/app.js') === 1 && preg_match($swRe, '/manifest.json') === 1);
+$body = $A1->get('index.php');
+check('Layout: manifest, theme-color, favicon at naka-grupong drawer', strpos($body, 'rel="manifest"') !== false && strpos($body, 'name="theme-color" content="#1447e6"') !== false && strpos($body, 'rel="icon"') !== false
+    && strpos($body, '<h4>PANGUNAHIN</h4>') !== false && strpos($body, '<h4>SCHOOL FORMS</h4>') !== false && strpos($body, 'DATOS AT KALIGTASAN') !== false);
+$body = $c['college1']->get('index.php');
+check('Layout: walang grupong SCHOOL FORMS para sa College', strpos($body, '<h4>SCHOOL FORMS</h4>') === false && strpos($body, '<h4>PANGUNAHIN</h4>') !== false);
+
 echo "\n" . ($fails ? count($fails) . ' ANG BUMAGSAK, ' : '') . "$pass ang pumasa.\n";
 exit($fails ? 1 : 0);

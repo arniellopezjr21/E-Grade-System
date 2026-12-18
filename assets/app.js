@@ -75,3 +75,8 @@ document.addEventListener('click', function (e) {
   root.setAttribute('data-theme', next);
   try { localStorage.setItem('egrade-theme', next); } catch (err) {}
 });
+
+// PWA: mga static na file lang ang ini-cache ng service worker (tingnan ang sw.js); hindi kasama ang mga page.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}

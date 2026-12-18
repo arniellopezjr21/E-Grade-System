@@ -95,6 +95,8 @@ function page_header(string $title, array $opts = []): void
     echo '<!doctype html><html lang="fil"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . ' · ' . h(APP_NAME) . '</title>';
+    echo '<meta name="theme-color" content="#1447e6"><link rel="manifest" href="manifest.json">';
+    echo '<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml"><link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">';
     // Tema: inilalagay bago mag-render para walang kisap. 'light' | 'dark'; kapag wala, sumusunod sa device.
     echo '<script>try{var t=localStorage.getItem("egrade-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>';
     echo '<link rel="stylesheet" href="assets/style.css?v=' . h(APP_VERSION) . '">';
@@ -121,12 +123,22 @@ function page_header(string $title, array $opts = []): void
     if ($u) {
         echo '<div class="drawer-backdrop no-print" data-drawer-close></div><aside id="drawer" class="drawer no-print" aria-label="Menu">';
         echo '<div class="drawer-head"><div><strong>' . h($u['full_name']) . '</strong><span>' . h($u['username'] ?? '') . '</span></div><button type="button" data-drawer-close aria-label="Isara ang menu">' . icon('x') . '</button></div>';
-        echo '<div class="drawer-body"><form class="drawer-search" method="get" action="search.php" role="search"><input type="search" name="q" maxlength="60" placeholder="Maghanap ng learner, section, klase" aria-label="Maghanap"></form><h4>MAIN NAVIGATION</h4>';
-        foreach ($main as $href => $it) { echo $link($href, $it); }
-        if ($tools) {
-            echo '<h4>DATABASE &amp; TOOLS</h4>';
-            foreach ($tools as $href => $it) { echo $link($href, $it); }
+        // Mga grupo ng drawer: PANGUNAHIN, SCHOOL FORMS, DATOS AT KALIGTASAN
+        $all = $main + $tools;
+        $groupsOf = [
+            'PANGUNAHIN' => ['index.php', 'classes.php', 'advisory.php', 'consolidator.php'],
+            'SCHOOL FORMS' => ['school_forms.php', 'sections.php', 'personnel.php'],
+            'DATOS AT KALIGTASAN' => ['schools.php', 'users.php', 'rules.php', 'recycle.php', 'backup.php', 'migrate.php'],
+        ];
+        echo '<div class="drawer-body"><form class="drawer-search" method="get" action="search.php" role="search"><input type="search" name="q" maxlength="60" placeholder="Maghanap ng learner, section, klase" aria-label="Maghanap"></form>';
+        $done = [];
+        foreach ($groupsOf as $gname => $hrefs) {
+            $items = array_intersect_key($all, array_flip($hrefs));
+            if (!$items) { continue; }
+            echo '<h4>' . h($gname) . '</h4>';
+            foreach ($hrefs as $href) { if (isset($items[$href])) { echo $link($href, $items[$href]); $done[$href] = 1; } }
         }
+        foreach (array_diff_key($all, $done) as $href => $it) { echo $link($href, $it); }
         echo '<h4>ACCOUNT</h4><a href="password.php">' . icon('key') . '<span>Palitan ang password</span></a>';
         echo '<button type="button" class="theme-toggle">' . str_replace('class="ic"', 'class="ic ic-moon"', icon('moon')) . str_replace('class="ic"', 'class="ic ic-sun"', icon('sun')) . '<span>Palitan ang tema</span></button>';
         echo '<form method="post" action="logout.php">' . csrf_field() . '<button class="danger">' . icon('logout') . '<span>Mag-logout</span></button></form>';
